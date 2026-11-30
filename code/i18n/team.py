@@ -18,7 +18,7 @@ KEEP = [
     'CEO Sempertex Europe', 'Head of Technical &amp; Events', 'Head of Operations &amp; Customer Experience',
     'Finance &amp; Data', 'Head of Marketing &amp; Sales', 'Customer Service', 'Event &amp; Office Assistant',
     'Media &amp; Content Creator', 'Videographer &amp; Editor', 'Creative &amp; Color Specialist',
-    'Head of Warehouse', 'Warehouse Operator', 'Creative ambassador',
+    'Head of Warehouse', 'Warehouse Operator', 'Creative ambassador', 'Junior creative ambassador',
     'Mie&euml;nbroekstraat 43', 'sempertexeurope.com',
 ]
 
