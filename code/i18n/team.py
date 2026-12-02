@@ -10,15 +10,15 @@ LANGS = ['en', 'fr', 'de']
 
 KEEP = [
     'CEO', 'SV', 'KD', 'RV', 'KC', 'RR', 'VE', 'GC', 'JJ', 'TC', 'AU', 'AM', 'JV', 'JH', 'ML', 'AL',
-    'DD', 'AP', 'MB', 'AF', 'TT', 'PA',
+    'DD', 'AP', 'MB', 'AF', 'TM', 'PA',
     'Sofie Vandewyer', 'Koen Van Damme', 'Rani Vandiest', 'Kim Cuppens', 'Robin Rutten', 'Vroni Effner',
     'Gigi Canale', 'Julie Joris', 'Tijl Ceyssens', 'Atilla Ucum', 'Anouk Mussen', 'Jan Verbeeck',
     'Jeroen Heylen', 'Matisse Lambrichts', 'Aziz Lagouireh', 'Denise Van Dooren', 'Audrey Parsons',
-    'Melissa Bellefontaine', 'Alberto Falcone', 'Tobi Twist', 'Paula Ardron-Gemmell',
+    'Melissa Bellefontaine', 'Alberto Falcone', 'Thorben Morgenroth', 'Paula Ardron-Gemmell',
     'CEO Sempertex Europe', 'Head of Technical &amp; Events', 'Head of Operations &amp; Customer Experience',
     'Finance &amp; Data', 'Head of Marketing &amp; Sales', 'Customer Service', 'Event &amp; Office Assistant',
     'Media &amp; Content Creator', 'Videographer &amp; Editor', 'Creative &amp; Color Specialist',
-    'Head of Warehouse', 'Warehouse Operator', 'Creative ambassador',
+    'Head of Warehouse', 'Warehouse Operator', 'Creative ambassador', 'Junior creative ambassador',
     'Mie&euml;nbroekstraat 43', 'sempertexeurope.com',
 ]
 

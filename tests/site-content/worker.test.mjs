@@ -51,7 +51,7 @@ let r = await w.fetch(new Request('https://x.dev/content'), env, {}); assert.dee
 
 // tools
 assert.ok((await call('site_inhoud', {})).ingebouwde_slides.includes('tools'));
-const inhoud = { slides: [{ id: 'lente', type: 'standard', kicker: L('Nieuw', 'New', 'Nouveau', 'Neu'), title: L('Nieuwe |lentekleuren|', 'New |spring colours|', 'Nouvelles |couleurs|', 'Neue |Farben|'), cta: { href: '/shop', label: L('Bekijk', 'See', 'Voir', 'Ansehen') } }], hide: ['black-friday'], footer: { closed: L('Gesloten: 23 dec t.e.m. 1 jan', 'Closed: 23 Dec to 1 Jan', 'Fermé : du 23 déc. au 1er janv.', 'Geschlossen: 23. Dez. bis 1. Jan.') } };
+const inhoud = { slides: [{ id: 'lente', type: 'standard', kicker: L('Nieuw', 'New', 'Nouveau', 'Neu'), title: L('Nieuwe |lentekleuren|', 'New |spring colours|', 'Nouvelles |couleurs|', 'Neue |Farben|'), cta: { href: '/shop', label: L('Bekijk', 'See', 'Voir', 'Ansehen') } }], hide: ['tools'], footer: { closed: L('Gesloten: 23 dec t.e.m. 1 jan', 'Closed: 23 Dec to 1 Jan', 'Fermé : du 23 déc. au 1er janv.', 'Geschlossen: 23. Dez. bis 1. Jan.') } };
 assert.match((await call('site_voorvertoning', { naam: '', inhoud })).error, /naam/);
 assert.equal((await call('site_voorvertoning', { naam: 'Tijl', inhoud: { slides: 'x' } })).ok, false);
 const pv = await call('site_voorvertoning', { naam: 'Tijl', inhoud }); assert.equal(pv.ok, true); assert.match(pv.links.fr, /\/fr#stxpreview-[a-z0-9]{10}$/); assert.equal(branch, true);

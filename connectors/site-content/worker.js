@@ -26,7 +26,7 @@
 const BRANCH = "site-content";
 const LIVE = "content/site-content.json";
 const LANGS = ["nl", "en", "fr", "de"];
-const BUILTIN = ["black-friday", "nozzle-up-tickets", "nozzle-up", "tools", "inspiration", "workshops", "air-master-pump"];
+const BUILTIN = ["nozzle-up-tickets", "nozzle-up", "tools", "inspiration", "workshops", "air-master-pump"];
 const TYPES = ["standard", "promo", "promo-code", "image"];
 const EMPTY = { version: 1, slides: [], hide: [], footer: {} };
 
