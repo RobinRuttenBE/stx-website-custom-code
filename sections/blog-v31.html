@@ -1,5 +1,10 @@
 <!-- ============================================================
      STX EU / BLOG SECTIE (sectiebestand voor de section loader)
+     02/12/2026: een data-author die niet in BLOG_CONFIG.authors
+     staat, wordt als naam van de auteur getoond (zonder meta-regel
+     blijft het Sempertex Europe). Het 'keep reading'-blok wordt
+     eerst weggehaald voor het opnieuw gebouwd wordt, zodat het
+     niet dubbel komt te staan als de artikellijst ververst.
      Stand: v31 (16/09/2026, avond): overzicht toont meteen
      skeleton-kaarten (grijze placeholders) en vult per artikel
      zodra het binnen is (progressief), ook ingelogde editors
@@ -264,7 +269,9 @@
   }
   function readTime(words){ return Math.max(3, Math.round(words/200)); }
   function authorOf(key){
-    return BLOG_CONFIG.authors[key] || BLOG_CONFIG.authors['team'] || { name:'Sempertex Europe', role:{}, img:'' };
+    if (BLOG_CONFIG.authors[key]) return BLOG_CONFIG.authors[key];
+    if (key) return { name: key, role:{}, img:'' };
+    return BLOG_CONFIG.authors['team'] || { name:'Sempertex Europe', role:{}, img:'' };
   }
   function avatarHtml(a){
     if (a.img) return '<span class="sb-avatar"><img src="'+esc(a.img)+'" alt="'+esc(a.name)+'"></span>';
@@ -645,6 +652,7 @@
           items.forEach(function(it){ if (picks.length<3 && it.slug!==current && picks.indexOf(it)<0) picks.push(it); });
         }
       }
+      var oldRel = inner.querySelector('.sb-related'); if (oldRel) oldRel.parentNode.removeChild(oldRel);
       if (!picks.length) return;
       var rel = document.createElement('section');
       rel.className = 'sb-related';
