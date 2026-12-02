@@ -24,6 +24,13 @@
      (#stxtickets-uit zet hem uit). Op 1/10 NU_TICKETS_LIVE = true zetten.
 
      Beelden komen uit assets/home/ in de repo, gepind op een commit hash.
+
+     TEAMINHOUD (sinds 02/12/2026): het team kan via de site-connector zelf
+     slides toevoegen, verwijderen en de ingebouwde slides hieronder verbergen,
+     zonder nieuwe commit in Odoo. Teamslides komen vooraan in de carrousel.
+     Types: standard, promo, promo-code en image. Zie connectors/site-content/.
+     Voorvertoning: #stxpreview-<id> achter de URL. Geen verbinding met de
+     connector = alleen de ingebouwde slides, zoals voorheen.
      ============================================================ -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -173,6 +180,11 @@
   .stx-home .bf-circle { width: 180px; height: 180px; border-radius: 50%; background: var(--yellow); color: var(--dark); display: flex; flex-direction: column; align-items: center; justify-content: center; transform: rotate(-8deg); box-shadow: 0 14px 30px rgba(255,219,90,0.3); font-family: inherit; }
   .stx-home .bf-pct { font-size: 56px; font-weight: 900; line-height: 1; letter-spacing: -0.03em; }
   .stx-home .bf-off { font-size: 20px; font-weight: 800; letter-spacing: 0.16em; margin-top: 2px; text-transform: uppercase; }
+  /* Teamslide met een volledige afbeelding (type image) */
+  .stx-home .sh-slide.img { display: block; padding: 0; }
+  .stx-home .sh-slide.img a { display: block; position: absolute; inset: 0; }
+  .stx-home .sh-slide.img img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+  .stx-home .sh-caro.sh-empty { display: none; }
   @media (max-width: 760px) {
     .stx-home .bf-circle { width: 100px; height: 100px; }
     .stx-home .bf-pct { font-size: 34px; }
@@ -323,6 +335,53 @@
     } catch (e) {}
   }
 
+  /* ---- TEAMINHOUD: banner en footer die het team zelf beheert via de site-connector ----
+     De inhoud komt van de connector (Cloudflare Worker), niet van een commit. Eerst uit de
+     localStorage-cache (geen verspringen), daarna vers op de achtergrond. Lukt het ophalen
+     niet, dan blijft alles zoals het in dit bestand staat.
+     Voorvertoning: #stxpreview-<id> achter de URL toont die versie in deze browsertab
+     (onthouden in sessionStorage), #stxpreview-uit zet hem weer uit. */
+  if (!window.stxSiteContent) {
+    window.stxSiteContent = (function () {
+      var SRC = window.STX_SITE_CONTENT_URL || 'https://stx-site.hello2-fae.workers.dev/content';
+      var KEY = 'stx_site_content_v1', PKEY = 'stx_site_preview';
+      var listeners = [], latest = null;
+      var hm = /^#stxpreview[-=]([a-z0-9]{6,40})$/i.exec(window.location.hash || '');
+      var pid = '';
+      try {
+        if (hm) { if (/^(uit|off)$/i.test(hm[1])) { sessionStorage.removeItem(PKEY); } else { sessionStorage.setItem(PKEY, hm[1].toLowerCase()); } }
+        pid = sessionStorage.getItem(PKEY) || '';
+      } catch (e) { pid = hm && !/^(uit|off)$/i.test(hm[1]) ? hm[1].toLowerCase() : ''; }
+      if (/^#stxpreview[-=](uit|off)$/i.test(window.location.hash || '')) { try { sessionStorage.removeItem(PKEY); } catch (e2) {} pid = ''; }
+      if (pid && document.body && !document.getElementById('stx-preview-pill')) {
+        var pill = document.createElement('a');
+        pill.id = 'stx-preview-pill';
+        pill.href = '#stxpreview-uit';
+        pill.textContent = 'Voorvertoning · klik om te sluiten';
+        pill.setAttribute('style', 'position:fixed;left:12px;bottom:12px;z-index:99999;background:#ffdb5a;color:#1b073d;font:700 13px/1 Arial,sans-serif;padding:10px 14px;border-radius:20px;text-decoration:none;box-shadow:0 4px 14px rgba(27,7,61,.35)');
+        pill.addEventListener('click', function () { try { sessionStorage.removeItem(PKEY); } catch (e3) {} setTimeout(function () { window.location.reload(); }, 30); });
+        document.body.appendChild(pill);
+      }
+      function emit(c) { latest = c; listeners.slice().forEach(function (f) { try { f(c, pid); } catch (e) {} }); }
+      if (!pid) { try { var raw = localStorage.getItem(KEY); if (raw) { latest = JSON.parse(raw); } } catch (e4) { latest = null; } }
+      try {
+        var ctl = window.AbortController ? new AbortController() : null;
+        var timer = setTimeout(function () { if (ctl) { ctl.abort(); } }, 4000);
+        fetch(SRC + (pid ? '?preview=' + encodeURIComponent(pid) : ''), { credentials: 'omit', signal: ctl ? ctl.signal : undefined })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (c) {
+            clearTimeout(timer);
+            if (!c || typeof c !== 'object') { return; }
+            var s = JSON.stringify(c);
+            if (!pid) { try { localStorage.setItem(KEY, s); } catch (e5) {} }
+            if (JSON.stringify(latest) !== s) { emit(c); }
+          })
+          .catch(function () {});
+      } catch (e6) {}
+      return function (fn) { listeners.push(fn); if (latest) { try { fn(latest, pid); } catch (e7) {} } };
+    })();
+  }
+
   /* ---- MARKUP ---- */
   var host = document.createElement('div');
   host.className = 'container stx-home';
@@ -401,20 +460,25 @@
   var dots = document.getElementById('sh-dots');
   var i = 0, timer = null;
   var autoplay = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  Array.prototype.forEach.call(slides, function (s, k) {
-    var b = document.createElement('button'); b.type = 'button'; b.className = k === 0 ? 'on' : '';
-    b.setAttribute('aria-label', s.getAttribute('data-slide'));
-    b.addEventListener('click', function () { go(k); track('home_band_dot', { slide: s.getAttribute('data-slide') }); });
-    dots.appendChild(b);
-  });
+  function buildDots() {
+    dots.innerHTML = '';
+    Array.prototype.forEach.call(slides, function (s, k) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = k === i ? 'on' : '';
+      b.setAttribute('aria-label', s.getAttribute('data-slide'));
+      b.addEventListener('click', function () { go(k); track('home_band_dot', { slide: s.getAttribute('data-slide') }); });
+      dots.appendChild(b);
+    });
+  }
+  buildDots();
   function go(n) {
+    if (!slides.length) { return; }
     i = (n + slides.length) % slides.length;
     Array.prototype.forEach.call(slides, function (s, k) { s.classList.toggle('on', k === i); });
     Array.prototype.forEach.call(dots.querySelectorAll('button'), function (b, k) { b.classList.toggle('on', k === i); });
     caro.classList.toggle('on-live', slides[i].classList.contains('live'));
     restart();
   }
-  function restart() { clearInterval(timer); if (autoplay) { timer = setInterval(function () { go(i + 1); }, 6000); } }
+  function restart() { clearInterval(timer); if (autoplay && slides.length > 1) { timer = setInterval(function () { go(i + 1); }, 6000); } }
   Array.prototype.forEach.call(caro.querySelectorAll('.sh-arrow'), function (a) {
     a.addEventListener('click', function () { go(i + parseInt(a.getAttribute('data-dir'), 10)); });
   });
@@ -425,7 +489,7 @@
   caro.addEventListener('touchend', function (e) { if (sx == null) { return; } var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 40) { go(i + (dx < 0 ? 1 : -1)); } sx = null; });
   host.addEventListener('click', function (e) {
     var a = e.target.closest ? e.target.closest('a[data-track]') : null;
-    if (a) { track('home_band_click', { target: a.getAttribute('data-track'), slide: slides[i].getAttribute('data-slide') }); }
+    if (a) { track('home_band_click', { target: a.getAttribute('data-track'), slide: slides[i] ? slides[i].getAttribute('data-slide') : '' }); }
     var cb = e.target.closest ? e.target.closest('.sh-code[data-copy]') : null;
     if (cb) {
       var txt = cb.getAttribute('data-copy') || '';
@@ -434,11 +498,74 @@
         if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(mark, mark); }
         else { mark(); }
       } catch (err) { mark(); }
-      track('home_band_click', { target: cb.getAttribute('data-track') || 'bf-code', slide: slides[i].getAttribute('data-slide') });
+      track('home_band_click', { target: cb.getAttribute('data-track') || 'bf-code', slide: slides[i] ? slides[i].getAttribute('data-slide') : '' });
     }
   });
   caro.classList.toggle('on-live', slides[0].classList.contains('live'));
   restart();
+
+  /* ---- TEAMSLIDES ---- */
+  var builtin = Array.prototype.slice.call(slides);
+  var band = host.querySelector('.sh-band');
+  var COPIED = { nl: 'Gekopieerd', en: 'Copied', fr: 'Copié', de: 'Kopiert' };
+  function tx(o) { return (o && typeof o === 'object') ? String(o[lang] || o.en || o.nl || '') : ''; }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function active(o) { var t = today(); return !(o && o.from && t < o.from) && !(o && o.until && t > o.until); }
+  function linkOf(u) { u = String(u || ''); if (/^\/(?!\/)/.test(u)) { return prefix + u; } return /^https:\/\//i.test(u) ? u : ''; }
+  function imgOf(o) { var u = o && o.url ? String(o.url) : ''; return /^https:\/\//i.test(u) ? u : ''; }
+  function teamSlide(s) {
+    var id = 'team-' + String(s.id || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+    var href = linkOf(s.cta && s.cta.href), ext = /^https:/i.test(href);
+    var attrs = ' href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + ' data-track="' + id + '"';
+    var el = document.createElement('div');
+    el.setAttribute('data-slide', id);
+    var img = imgOf(s.image);
+    if (s.type === 'image') {
+      if (!img) { return null; }
+      el.className = 'sh-slide img';
+      var pic = '<img src="' + esc(img) + '" alt="' + esc(tx(s.image.alt)) + '" loading="eager">';
+      el.innerHTML = href ? '<a' + attrs + '>' + pic + '</a>' : pic;
+      return el;
+    }
+    var promo = s.type === 'promo' || s.type === 'promo-code';
+    if (!tx(s.title)) { return null; }
+    el.className = 'sh-slide' + (promo ? ' bf' : '');
+    var code = (s.type === 'promo-code' && s.code) ? String(s.code) : '';
+    var label = tx(s.cta && s.cta.label);
+    el.innerHTML =
+      '<div><div class="sh-kicker">' + esc(tx(s.kicker)) + '</div><h2>' + hl(tx(s.title)) + '</h2>' +
+        (tx(s.text) ? '<p>' + esc(tx(s.text)) + '</p>' : '') +
+        (code ? '<button type="button" class="sh-code" data-copy="' + esc(code) + '" data-track="' + id + '-code">Code <span class="sh-code-value">' + esc(code) + '</span><em class="sh-code-done">' + esc(COPIED[lang] || COPIED.en) + '</em></button>' : '') +
+        (label && href ? '<a class="sh-cta"' + attrs + '>' + esc(label) + (promo ? ' &rarr;' : '') + '</a>' : '') +
+      '</div>' +
+      (promo ?
+        (s.badge && s.badge.big ? '<div class="sh-art bf-art"><div class="bf-circle"><span class="bf-pct">' + esc(s.badge.big) + '</span><span class="bf-off">' + esc(tx(s.badge.small)) + '</span></div></div>' : '<div></div>')
+        :
+        (img ? '<div class="sh-art photo"><img src="' + esc(img) + '" alt="' + esc(tx(s.image.alt)) + '" loading="lazy"></div>' : '<div></div>'));
+    return el;
+  }
+  function applyContent(c) {
+    try {
+      var hide = Array.isArray(c.hide) ? c.hide : [];
+      var list = [];
+      (Array.isArray(c.slides) ? c.slides : []).slice(0, 8).forEach(function (s) {
+        if (s && typeof s === 'object' && active(s)) { var el = teamSlide(s); if (el) { list.push(el); } }
+      });
+      builtin.forEach(function (el) { if (hide.indexOf(el.getAttribute('data-slide')) === -1) { list.push(el); } });
+      Array.prototype.forEach.call(caro.querySelectorAll('.sh-slide'), function (el) { el.parentNode.removeChild(el); });
+      var anchor = caro.querySelector('.sh-arrow');
+      list.forEach(function (el, k) { el.classList.toggle('on', k === 0); caro.insertBefore(el, anchor); });
+      slides = caro.querySelectorAll('.sh-slide');
+      i = 0;
+      caro.classList.toggle('sh-empty', !slides.length);
+      band.classList.toggle('sh-solo', !slides.length);
+      Array.prototype.forEach.call(caro.querySelectorAll('.sh-arrow'), function (a) { a.style.display = slides.length > 1 ? '' : 'none'; });
+      buildDots();
+      caro.classList.toggle('on-live', !!slides.length && slides[0].classList.contains('live'));
+      restart();
+    } catch (e) {}
+  }
+  window.stxSiteContent(applyContent);
   track('home_band_view', { logged_in: loggedIn, nozzle_tickets: ticketsLive });
   wallDone();
 })();

@@ -22,6 +22,11 @@
 
      Sluitingsdagen aanpassen: CLOSED in de vier talen hieronder.
      Sinds 27/10/2026.
+
+     TEAMINHOUD (sinds 02/12/2026): de melding met sluitingsdagen kan het
+     team zelf aanpassen via de site-connector (footer.closed, vier talen,
+     optioneel met begin- en einddatum), zonder nieuwe commit in Odoo.
+     Zonder verbinding met de connector blijft CLOSED hieronder gelden.
      ============================================================ -->
 <template id="stx-footer-tpl">
 <style>
@@ -267,5 +272,67 @@
   document.head.appendChild(css);
   odooFooter.appendChild(host);
   html.classList.add('stx-ft-on');
+  /* ---- TEAMINHOUD: banner en footer die het team zelf beheert via de site-connector ----
+     De inhoud komt van de connector (Cloudflare Worker), niet van een commit. Eerst uit de
+     localStorage-cache (geen verspringen), daarna vers op de achtergrond. Lukt het ophalen
+     niet, dan blijft alles zoals het in dit bestand staat.
+     Voorvertoning: #stxpreview-<id> achter de URL toont die versie in deze browsertab
+     (onthouden in sessionStorage), #stxpreview-uit zet hem weer uit. */
+  if (!window.stxSiteContent) {
+    window.stxSiteContent = (function () {
+      var SRC = window.STX_SITE_CONTENT_URL || 'https://stx-site.hello2-fae.workers.dev/content';
+      var KEY = 'stx_site_content_v1', PKEY = 'stx_site_preview';
+      var listeners = [], latest = null;
+      var hm = /^#stxpreview[-=]([a-z0-9]{6,40})$/i.exec(window.location.hash || '');
+      var pid = '';
+      try {
+        if (hm) { if (/^(uit|off)$/i.test(hm[1])) { sessionStorage.removeItem(PKEY); } else { sessionStorage.setItem(PKEY, hm[1].toLowerCase()); } }
+        pid = sessionStorage.getItem(PKEY) || '';
+      } catch (e) { pid = hm && !/^(uit|off)$/i.test(hm[1]) ? hm[1].toLowerCase() : ''; }
+      if (/^#stxpreview[-=](uit|off)$/i.test(window.location.hash || '')) { try { sessionStorage.removeItem(PKEY); } catch (e2) {} pid = ''; }
+      if (pid && document.body && !document.getElementById('stx-preview-pill')) {
+        var pill = document.createElement('a');
+        pill.id = 'stx-preview-pill';
+        pill.href = '#stxpreview-uit';
+        pill.textContent = 'Voorvertoning · klik om te sluiten';
+        pill.setAttribute('style', 'position:fixed;left:12px;bottom:12px;z-index:99999;background:#ffdb5a;color:#1b073d;font:700 13px/1 Arial,sans-serif;padding:10px 14px;border-radius:20px;text-decoration:none;box-shadow:0 4px 14px rgba(27,7,61,.35)');
+        pill.addEventListener('click', function () { try { sessionStorage.removeItem(PKEY); } catch (e3) {} setTimeout(function () { window.location.reload(); }, 30); });
+        document.body.appendChild(pill);
+      }
+      function emit(c) { latest = c; listeners.slice().forEach(function (f) { try { f(c, pid); } catch (e) {} }); }
+      if (!pid) { try { var raw = localStorage.getItem(KEY); if (raw) { latest = JSON.parse(raw); } } catch (e4) { latest = null; } }
+      try {
+        var ctl = window.AbortController ? new AbortController() : null;
+        var timer = setTimeout(function () { if (ctl) { ctl.abort(); } }, 4000);
+        fetch(SRC + (pid ? '?preview=' + encodeURIComponent(pid) : ''), { credentials: 'omit', signal: ctl ? ctl.signal : undefined })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (c) {
+            clearTimeout(timer);
+            if (!c || typeof c !== 'object') { return; }
+            var s = JSON.stringify(c);
+            if (!pid) { try { localStorage.setItem(KEY, s); } catch (e5) {} }
+            if (JSON.stringify(latest) !== s) { emit(c); }
+          })
+          .catch(function () {});
+      } catch (e6) {}
+      return function (fn) { listeners.push(fn); if (latest) { try { fn(latest, pid); } catch (e7) {} } };
+    })();
+  }
+
+  /* ---- TEAMINHOUD: melding sluitingsdagen ---- */
+  function ftToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  window.stxSiteContent(function (c) {
+    try {
+      var cl = c && c.footer && c.footer.closed;
+      if (!cl || typeof cl !== 'object') { return; }
+      var t = ftToday();
+      var on = !(cl.from && t < cl.from) && !(cl.until && t > cl.until);
+      var text = on ? String(cl[lang] || cl.en || cl.nl || '') : '';
+      var chip = root.querySelector('.stx-chip-warn');
+      if (!text) { if (chip) { chip.parentNode.removeChild(chip); } return; }
+      if (!chip) { chip = document.createElement('div'); chip.className = 'stx-chip-warn'; root.querySelector('.stx-card').appendChild(chip); }
+      chip.textContent = text;
+    } catch (e) {}
+  });
 })();
 </script>
