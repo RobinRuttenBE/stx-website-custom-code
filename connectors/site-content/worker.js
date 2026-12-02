@@ -7,6 +7,11 @@
 // De inhoud staat als JSON in deze repo, op de branch `site-content`:
 //   content/site-content.json           live
 //   content/previews/<id>.json          voorvertoningen
+//   content/images/<bestand>            afbeeldingen voor banners
+//
+// Afbeeldingen: de tool site_upload_ticket geeft een uploadadres dat 20 minuten werkt.
+//   POST /upload/<ticket>  met de afbeelding als body (png, jpg of webp, hoogstens 2 MB)
+//   GET  /upload/<ticket>  toont een pagina waar je het bestand in sleept
 // Elke wijziging is een commit met de naam van wie ze deed. De connector schrijft
 // ALLEEN die bestanden. De code van de site staat op main en is in Odoo vastgepind
 // op een commit; daar kan deze connector niet aan.
@@ -173,13 +178,68 @@ async function ensureBranch(env) {
 }
 
 async function writeFile(env, path, data, message) {
-  if (path !== LIVE && !/^content\/previews\/[a-z0-9]{10}\.json$/.test(path)) throw new Error("Dit pad mag de connector niet schrijven");
+  const image = /^content\/images\/[a-z0-9-]{3,80}\.(png|jpg|webp)$/.test(path);
+  if (path !== LIVE && !image && !/^content\/previews\/[a-z0-9]{10}\.json$/.test(path)) throw new Error("Dit pad mag de connector niet schrijven");
   await ensureBranch(env);
-  const cur = await gh(env, "GET", `/contents/${path}?ref=${BRANCH}`);
-  const r = await gh(env, "PUT", `/contents/${path}`, { message, branch: BRANCH, content: enc(JSON.stringify(data, null, 2) + "\n"), sha: cur.ok && cur.json ? cur.json.sha : undefined });
+  const cur = image ? null : await gh(env, "GET", `/contents/${path}?ref=${BRANCH}`);
+  const content = image ? b64bytes(data) : enc(JSON.stringify(data, null, 2) + "\n");
+  const r = await gh(env, "PUT", `/contents/${path}`, { message, branch: BRANCH, content, sha: cur && cur.ok && cur.json ? cur.json.sha : undefined });
   if (!r.ok) throw new Error(`GitHub gaf fout ${r.status} bij het opslaan`);
   return r.json && r.json.commit ? r.json.commit.sha : "";
 }
+
+// ------------------------------------------------------------------ afbeeldingen
+const MAX_IMG = 2 * 1024 * 1024;
+function b64bytes(b) { let o = ""; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(o); }
+function imgType(b) {
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
+  if (b.length > 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "webp";
+  return "";
+}
+const b64u = (s) => enc(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s) => dec(s.replace(/-/g, "+").replace(/_/g, "/"));
+async function sign(env, payload) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("upload:" + env.CONNECTOR_TOKEN), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload)));
+  return Array.from(sig.slice(0, 16), (x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function makeTicket(env, naam, slug) {
+  const payload = b64u(JSON.stringify({ n: naam, s: slug, e: Date.now() + 20 * 60 * 1000 }));
+  return payload + "." + (await sign(env, payload));
+}
+async function readTicket(env, ticket) {
+  const m = /^([A-Za-z0-9_-]{10,400})\.([0-9a-f]{32})$/.exec(ticket || "");
+  if (!m || !env.CONNECTOR_TOKEN || !same(m[2], await sign(env, m[1]))) return null;
+  let t; try { t = JSON.parse(unb64u(m[1])); } catch { return null; }
+  return t && t.e > Date.now() ? t : null;
+}
+const imgUrl = (env, sha, file) => `https://cdn.jsdelivr.net/gh/${repoOf(env)}@${sha}/content/images/${file}`;
+async function storeImage(env, t, bytes) {
+  if (!bytes.length) throw new Error("Er kwam geen bestand binnen");
+  if (bytes.length > MAX_IMG) throw new Error("De afbeelding is groter dan 2 MB. Bewaar ze kleiner (jpg of webp) en probeer opnieuw.");
+  const type = imgType(bytes);
+  if (!type) throw new Error("Alleen png, jpg of webp");
+  const file = `${new Date().toISOString().slice(0, 10)}-${t.s}-${newId().slice(0, 5)}.${type}`;
+  const sha = await writeFile(env, `content/images/${file}`, bytes, `Afbeelding ${file} (door ${t.n})`);
+  return { ok: true, url: imgUrl(env, sha, file), bestand: file, kb: Math.round(bytes.length / 1024) };
+}
+const UPLOAD_PAGE = `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Afbeelding uploaden</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1b073d;color:#fff;font:16px/1.5 Arial,sans-serif}main{width:min(92vw,520px);text-align:center}
+h1{font-size:24px;margin:0 0 8px}p{color:#d9c7f7;margin:0 0 18px}label{display:block;border:2px dashed #ffdb5a;border-radius:16px;padding:44px 20px;cursor:pointer;background:rgba(255,255,255,.05)}
+label.over{background:rgba(255,219,90,.18)}input{display:none}#out{margin-top:18px;word-break:break-all}#out b{color:#ffdb5a}button{margin-top:10px;font:inherit;font-weight:700;border:0;border-radius:8px;padding:10px 16px;background:#ffdb5a;color:#1b073d;cursor:pointer}</style></head>
+<body><main><h1>Afbeelding voor de banner</h1><p>Sleep je afbeelding hierin of klik om te kiezen. Png, jpg of webp, hoogstens 2 MB.</p>
+<label id="drop" for="f">Sleep hier of klik<input id="f" type="file" accept="image/png,image/jpeg,image/webp"></label><div id="out"></div></main>
+<script>(function(){var d=document.getElementById('drop'),f=document.getElementById('f'),o=document.getElementById('out');
+function show(t){o.textContent=t}
+function send(file){if(!file){return}show('Bezig met uploaden...');fetch(location.href,{method:'POST',body:file}).then(function(r){return r.json()}).then(function(j){
+ if(!j||!j.ok){show((j&&j.fout)||'Uploaden mislukt.');return}
+ o.textContent='';var p=document.createElement('p');p.textContent='Gelukt. Geef dit adres aan Claude:';var b=document.createElement('b');b.textContent=j.url;var k=document.createElement('button');k.textContent='Kopieer het adres';
+ k.onclick=function(){try{navigator.clipboard.writeText(j.url);k.textContent='Gekopieerd'}catch(e){}};o.appendChild(p);o.appendChild(b);o.appendChild(document.createElement('br'));o.appendChild(k)}).catch(function(){show('Uploaden mislukt. Probeer opnieuw.')})}
+f.addEventListener('change',function(){send(f.files[0])});
+['dragenter','dragover'].forEach(function(e){d.addEventListener(e,function(x){x.preventDefault();d.classList.add('over')})});
+['dragleave','drop'].forEach(function(e){d.addEventListener(e,function(x){x.preventDefault();d.classList.remove('over')})});
+d.addEventListener('drop',function(x){send(x.dataTransfer.files[0])})})();</script></body></html>`;
 
 // ------------------------------------------------------------------ tools
 function nameOf(v) {
@@ -198,7 +258,7 @@ const GUIDE =
   "type promo: kicker, title, text?, cta, badge { big: '20%', small: { nl: 'korting', ... } }. " +
   "type promo-code: zoals promo, plus code: 'LENTE20'. " +
   "type image: image { url, alt }, cta? { href }. Banner over de volle breedte, 1600 x 560 px. " +
-  "href begint met / (pagina op de site, taalprefix komt er vanzelf bij) of https://. image.url is een https-adres van een afbeelding die al online staat. " +
+  "href begint met / (pagina op de site, taalprefix komt er vanzelf bij) of https://. image.url is een https-adres: van een afbeelding die al online staat, of het adres dat je kreeg na uploaden via site_upload_ticket. " +
   "hide: ingebouwde slides die je verbergt. Teamslides komen vooraan, in de volgorde van de lijst. " +
   "footer.closed: { nl, en, fr, de, from?, until? } is de melding met sluitingsdagen. Alle vier leeg = geen melding. Laat footer weg om de standaardmelding te houden.";
 
@@ -241,6 +301,29 @@ const TOOLS = [
     },
   },
   {
+    name: "site_upload_ticket",
+    description: "Geeft een uploadadres om een afbeelding voor een banner online te zetten. Het adres werkt 20 minuten. Stuur het bestand er zelf heen met een POST (de afbeelding als body), of geef de gebruiker het adres: in de browser is het een pagina waar hij het bestand in sleept. Het antwoord van de upload bevat het adres van de afbeelding voor image.url.",
+    inputSchema: { type: "object", properties: { naam: { type: "string", description: "Voornaam van wie de wijziging doet" }, onderwerp: { type: "string", description: "Waar de afbeelding over gaat, twee of drie woorden, bijvoorbeeld 'lentekleuren banner'" } }, required: ["naam", "onderwerp"] },
+    run: async (a, env, origin) => {
+      const naam = nameOf(a.naam);
+      const slug = String(a.onderwerp || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+      if (slug.length < 3) throw new Error("onderwerp: zeg in twee of drie woorden waar de afbeelding over gaat");
+      const url = `${origin}/upload/${await makeTicket(env, naam, slug)}`;
+      return { upload_url: url, zelf_uploaden: `curl -sS -X POST --data-binary @BESTAND "${url}"`, formaat: "png, jpg of webp, hoogstens 2 MB. Volle banner: 1600 x 560 px. Foto in een standaardslide: 600 x 600 px.", geldig: "20 minuten" };
+    },
+  },
+  {
+    name: "site_afbeeldingen",
+    description: "Toont de laatst geuploade afbeeldingen met hun adres, wanneer en door wie. Gebruik dit als de gebruiker zelf uploadde via de pagina en je het adres nog niet hebt.",
+    inputSchema: { type: "object", properties: {} },
+    run: async (a, env) => {
+      const r = await gh(env, "GET", `/commits?sha=${BRANCH}&path=content/images&per_page=10`);
+      if (r.status === 404 || r.status === 409) return [];
+      if (!r.ok) throw new Error(`GitHub gaf fout ${r.status}`);
+      return (r.json || []).map((c) => { const m = /^Afbeelding (\S+) \(door (.+)\)$/.exec(c.commit.message || ""); return m ? { url: imgUrl(env, c.sha, m[1]), wanneer: c.commit.author.date, door: m[2] } : null; }).filter(Boolean);
+    },
+  },
+  {
     name: "site_wijzigingen",
     description: "Toont de laatste wijzigingen aan de live inhoud: wanneer, wat en door wie.",
     inputSchema: { type: "object", properties: { aantal: { type: "integer", description: "Hoeveel, standaard 10" } } },
@@ -274,7 +357,7 @@ const TOOLS = [
 function same(a, b) { a = String(a); b = String(b); let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1)); return d === 0; }
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS" };
 
-async function handle(msg, env) {
+async function handle(msg, env, origin) {
   const { id, method, params } = msg || {};
   const ok = (result) => ({ jsonrpc: "2.0", id, result });
   if (id === undefined || id === null) return null;
@@ -286,7 +369,7 @@ async function handle(msg, env) {
   if (method === "tools/call") {
     const tool = TOOLS.find((t) => t.name === (params && params.name));
     if (!tool) return { jsonrpc: "2.0", id, error: { code: -32602, message: "Onbekende tool" } };
-    try { return ok({ content: [{ type: "text", text: JSON.stringify(await tool.run((params && params.arguments) || {}, env)) }] }); }
+    try { return ok({ content: [{ type: "text", text: JSON.stringify(await tool.run((params && params.arguments) || {}, env, origin)) }] }); }
     catch (e) { return ok({ content: [{ type: "text", text: String((e && e.message) || e) }], isError: true }); }
   }
   return { jsonrpc: "2.0", id, error: { code: -32601, message: "Methode niet ondersteund" } };
@@ -320,13 +403,25 @@ export default {
       }
     }
 
+    const up = url.pathname.match(/^\/upload\/([^/]+)$/);
+    if (up) {
+      const t = await readTicket(env, up[1]);
+      if (request.method === "GET") return new Response(t ? UPLOAD_PAGE : "Dit uploadadres is verlopen. Vraag Claude om een nieuw.", { status: t ? 200 : 410, headers: { "Content-Type": t ? "text/html; charset=utf-8" : "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+      if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+      if (!t) return Response.json({ ok: false, fout: "Dit uploadadres is verlopen. Vraag een nieuw met site_upload_ticket." }, { status: 410 });
+      try {
+        if (Number(request.headers.get("content-length") || 0) > MAX_IMG) throw new Error("De afbeelding is groter dan 2 MB. Bewaar ze kleiner (jpg of webp) en probeer opnieuw.");
+        return Response.json(await storeImage(env, t, new Uint8Array(await request.arrayBuffer())));
+      } catch (e) { return Response.json({ ok: false, fout: String((e && e.message) || e) }, { status: 400 }); }
+    }
+
     const m = url.pathname.match(/^\/mcp\/([^/]+)\/?$/);
     if (!m || !env.CONNECTOR_TOKEN || !same(m[1], env.CONNECTOR_TOKEN)) return new Response("Not found", { status: 404 });
     if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
     let body;
     try { body = await request.json(); } catch { return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Ongeldige JSON" } }, { status: 400 }); }
     const many = Array.isArray(body);
-    const out = (await Promise.all((many ? body : [body]).map((x) => handle(x, env)))).filter(Boolean);
+    const out = (await Promise.all((many ? body : [body]).map((x) => handle(x, env, url.origin)))).filter(Boolean);
     if (!out.length) return new Response(null, { status: 202 });
     return Response.json(many ? out : out[0]);
   },

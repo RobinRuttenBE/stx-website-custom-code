@@ -5,6 +5,8 @@ import w from '../../connectors/site-content/worker.js';
 
 const files = new Map(); // "ref:path" -> json string
 const commits = [];
+const images = [];
+const imgCommits = [];
 let branch = false;
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
 globalThis.fetch = async (u, o = {}) => {
@@ -18,12 +20,13 @@ globalThis.fetch = async (u, o = {}) => {
   if (p.startsWith('/contents/')) {
     const path = p.slice('/contents/'.length);
     if (o.method === 'GET') { const ref = url.searchParams.get('ref'); const k = (ref === 'site-content' ? 'site-content' : ref) + ':' + path; return files.has(k) ? j({ sha: 's' + k.length, content: b64(files.get(k)) }) : j({}, 404); }
-    if (o.method === 'PUT') { const b = JSON.parse(o.body); assert.equal(b.branch, 'site-content'); assert.ok(path === 'content/site-content.json' || /^content\/previews\/[a-z0-9]{10}\.json$/.test(path), 'pad ' + path);
+    if (o.method === 'PUT') { const b = JSON.parse(o.body); assert.equal(b.branch, 'site-content'); assert.ok(path === 'content/site-content.json' || /^content\/previews\/[a-z0-9]{10}\.json$/.test(path) || /^content\/images\/[a-z0-9-]+\.(png|jpg|webp)$/.test(path), 'pad ' + path);
+      if (path.startsWith('content/images/')) { images.push({ path, bytes: Buffer.from(b.content, 'base64'), message: b.message }); imgCommits.unshift({ sha: 'f'.repeat(40), commit: { message: b.message, author: { date: '2026-12-02T13:00:00Z' } } }); return j({ commit: { sha: 'f'.repeat(40) } }); }
       const txt = Buffer.from(b.content, 'base64').toString('utf8'); const sha = ('c' + commits.length).padEnd(40, '0').replace(/[^0-9a-f]/g, 'a');
       files.set('site-content:' + path, txt); files.set(sha + ':' + path, txt); if (path === 'content/site-content.json') commits.unshift({ sha, commit: { message: b.message, author: { date: '2026-12-02T13:00:00Z' } } });
       return j({ commit: { sha } }); }
   }
-  if (p === '/commits') return j(commits);
+  if (p === '/commits') return j(url.searchParams.get('path') === 'content/images' ? imgCommits : commits);
   return j({}, 404);
 };
 const env = { GH_TOKEN: 'ghtok', CONNECTOR_TOKEN: 'tok' };
@@ -65,6 +68,20 @@ r = await w.fetch(new Request('https://x.dev/content'), env, {}); assert.equal((
 const back = await call('site_terugzetten', { naam: 'Robin', commit: live.commit }); assert.equal(back.ok, true);
 r = await w.fetch(new Request('https://x.dev/content'), env, {}); assert.equal((await r.json()).slides[0].id, 'lente');
 assert.match((await call('site_wijzigingen', {}))[0].wat, /^Teruggezet naar .* \(door Robin\)$/);
+// afbeeldingen
+assert.match((await call('site_upload_ticket', { naam: 'Tijl', onderwerp: '!' })).error, /onderwerp/);
+const tk = await call('site_upload_ticket', { naam: 'Tijl', onderwerp: 'Lentekleuren banner' }); assert.match(tk.upload_url, /^https:\/\/x\.dev\/upload\//);
+r = await w.fetch(new Request(tk.upload_url), env, {}); assert.equal(r.status, 200); assert.match(await r.text(), /Sleep je afbeelding/);
+const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c6360f8cfc000000301010018dd8db00000000049454e44ae426082', 'hex');
+r = await w.fetch(new Request(tk.upload_url, { method: 'POST', body: Buffer.from('geen afbeelding') }), env, {}); assert.equal((await r.json()).ok, false);
+r = await w.fetch(new Request(tk.upload_url, { method: 'POST', body: Buffer.alloc(2 * 1024 * 1024 + 10, 1) }), env, {}); assert.equal((await r.json()).ok, false);
+r = await w.fetch(new Request(tk.upload_url, { method: 'POST', body: PNG }), env, {}); const up = await r.json(); assert.equal(up.ok, true);
+assert.match(up.url, /^https:\/\/cdn\.jsdelivr\.net\/gh\/RobinRuttenBE\/stx-website-custom-code@f{40}\/content\/images\/\d{4}-\d\d-\d\d-lentekleuren-banner-[a-z0-9]{5}\.png$/);
+assert.equal(images.length, 1); assert.ok(images[0].bytes.equals(PNG)); assert.match(images[0].message, /\(door Tijl\)$/);
+assert.equal((await w.fetch(new Request(tk.upload_url.slice(0, -1) + (tk.upload_url.endsWith('0') ? '1' : '0'), { method: 'POST', body: PNG }), env, {})).status, 410, 'vervalst ticket');
+assert.equal((await w.fetch(new Request('https://x.dev/upload/abc', { method: 'POST', body: PNG }), env, {})).status, 410);
+const lst = await call('site_afbeeldingen', {}); assert.equal(lst[0].url, up.url); assert.equal(lst[0].door, 'Tijl');
+assert.equal(w.validate({ slides: [{ id: 'vol', type: 'image', image: { url: up.url, alt: L('a', 'b', 'c', 'd') }, cta: { href: '/shop' } }] }).ok, true);
 // MCP-toegang
 assert.equal((await w.fetch(new Request('https://x.dev/mcp/fout', { method: 'POST', body: '{}' }), env, {})).status, 404);
 console.log('site-connector: alle controles geslaagd');

@@ -62,10 +62,21 @@ Periode:
 
 Afbeeldingen:
 
-- Een afbeelding moet al online staan en een adres hebben dat met `https://` begint. Je kan zelf geen afbeelding uploaden.
-- Voor type `image` ontwerp je de banner op 1600 x 560 px in de huisstijl: donkerpaars `#1b073d`, paars `#6b3fb9`, geel `#ffdb5a`, Rethink Sans. Houd tekst en logo weg van de randen en van de linker- en rechterrand in het bijzonder, want daar staan de pijlen. Het Sempertex-logo teken je nooit na: gebruik het logobestand of laat de plek leeg. Lever de banner als afbeelding, vraag de gebruiker om hem online te zetten (in Mailjet of op de website) en je het adres te geven.
+Een afbeelding komt op twee manieren: jij ontwerpt ze, of de gebruiker geeft je een bestand (bijvoorbeeld een banner van team marketing). In beide gevallen zet jij ze online via de connector. De gebruiker hoeft ze nergens anders te uploaden.
+
+1. Zorg dat je het bestand hebt: png, jpg of webp, hoogstens 2 MB. Is het groter, bewaar het dan kleiner als jpg of webp.
+2. Vraag een uploadadres met `site_upload_ticket`. Het werkt 20 minuten.
+3. Stuur het bestand er zelf heen vanuit je werkomgeving, met het commando uit het resultaat (`curl -sS -X POST --data-binary @BESTAND "upload_url"`). Het antwoord bevat `url`: dat adres zet je in `image.url`.
+4. Lukt dat niet omdat je werkomgeving het adres niet kan bereiken of je geen commando's kan uitvoeren, geef de gebruiker dan het uploadadres als link: "Open deze link en sleep de afbeelding erin." Geef hem eerst het bestand als jij het ontworpen hebt. Het adres haal je daarna op met `site_afbeeldingen`.
+
+Formaat en ontwerp:
+
+- Type `image`: 1600 x 560 px. Een foto in een `standard` slide: 600 x 600 px.
+- Ontwerp in de huisstijl: donkerpaars `#1b073d`, paars `#6b3fb9`, geel `#ffdb5a`, Rethink Sans. Houd tekst en logo weg van de randen, en van de linker- en rechterrand in het bijzonder, want daar staan de pijlen.
+- Het Sempertex-logo teken je nooit na: gebruik het logobestand uit de projectkennis of laat de plek leeg.
 - Staat er tekst in de banner, dan is die in een taal. Zeg dat erbij, of maak de banner zonder tekst.
 - Elke afbeelding krijgt een alt-tekst in vier talen.
+- Een adres van een afbeelding die al online staat (https) mag ook rechtstreeks in `image.url`.
 
 Ingebouwde slides verbergen:
 

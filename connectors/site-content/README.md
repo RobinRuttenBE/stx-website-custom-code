@@ -12,6 +12,7 @@ Het team past via Claude de slides op de homepage en de melding met sluitingsdag
 - `sections/home-band-v1.html` en `sections/footer-v1.html` halen de live inhoud op bij de connector (`/content`). Lukt dat niet, dan tonen ze wat in de code staat.
 - Voorvertoning: `#stxpreview-<id>` achter de URL van de homepage. Sluiten met het gele knopje of `#stxpreview-uit`.
 - Elke wijziging is een commit op `site-content`, met de naam van wie ze deed.
+- Afbeeldingen: `site_upload_ticket` geeft een uploadadres dat 20 minuten werkt. Claude stuurt het bestand er zelf heen, of de gebruiker sleept het in de pagina op dat adres. De afbeelding komt in `content/images/` en wordt geladen via jsDelivr, vastgepind op de commit van de upload. Wil je dat Claude zelf uploadt vanuit een chat, zet dan het Worker-adres bij de toegestane domeinen in de netwerkinstellingen van het Claude-teamaccount.
 
 ## Installeren
 
@@ -26,7 +27,7 @@ Het adres van de Worker staat in beide sectiebestanden als `https://stx-site.hel
 
 ## Grenzen
 
-- De connector schrijft alleen `content/site-content.json` en `content/previews/*.json` op de branch `site-content`.
+- De connector schrijft alleen `content/site-content.json`, `content/previews/*.json` en `content/images/*` (png, jpg, webp, hoogstens 2 MB) op de branch `site-content`.
 - De code van de site staat op `main` en is in Odoo vastgepind op een commit. Wat op `site-content` staat, kan die code niet veranderen.
 - Tekst uit de inhoud wordt op de site als tekst getoond, nooit als HTML.
 - Een nieuw soort slide vraagt een wijziging in `home-band-v1.html` en `validate()` in `worker.js`.
