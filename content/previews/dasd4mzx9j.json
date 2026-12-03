@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "slides": [
+    {
+      "id": "test-banner",
+      "type": "standard",
+      "until": "2026-12-10",
+      "kicker": {
+        "nl": "Test",
+        "en": "Test",
+        "fr": "Test",
+        "de": "Test"
+      },
+      "title": {
+        "nl": "Dit is een |testbanner|",
+        "en": "This is a |test banner|",
+        "fr": "Ceci est une |bannière test|",
+        "de": "Das ist ein |Testbanner|"
+      },
+      "text": {
+        "nl": "Deze slide is alleen een test van de site-connector. Bezoekers zien hem niet.",
+        "en": "This slide only tests the site connector. Visitors do not see it.",
+        "fr": "Cette slide sert uniquement à tester le connecteur du site. Les visiteurs ne la voient pas.",
+        "de": "Diese Slide testet nur den Site-Connector. Besucher sehen sie nicht."
+      },
+      "cta": {
+        "href": "/shop",
+        "label": {
+          "nl": "Ga naar de shop",
+          "en": "Go to the shop",
+          "fr": "Aller à la boutique",
+          "de": "Zum Shop"
+        }
+      }
+    }
+  ],
+  "hide": [],
+  "footer": {}
+}
