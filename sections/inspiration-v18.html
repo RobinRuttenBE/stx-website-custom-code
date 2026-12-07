@@ -1360,6 +1360,21 @@
   var isTools = p.slice(-6) === '/tools' || (isFile && /[?&]page=tools\b/.test(window.location.search));
   var PAGE_VIEWS = isTools ? ['calculator', 'cost', 'colour'] : ['tutorials', 'colours', 'downloads'];
   var OTHER_VIEWS = isTools ? ['tutorials', 'colours', 'downloads'] : ['calculator', 'cost', 'colour'];
+  // Colour Wheel (vierde tool, 07/12/2026): BETA. Alleen zichtbaar voor wie /tools#stxwheel opende
+  // (blijft bewaard in deze browser, uit met /tools#stxwheel-uit). Live voor iedereen: WHEEL_BETA = false.
+  // Nooit op een partnerpagina.
+  var WHEEL_BETA = true;
+  var wheelFlag = false;
+  try {
+    if (/^#stxwheel-uit$/i.test(window.location.hash)) { window.localStorage.removeItem('stx_wheel_beta'); }
+    else if (/^#stxwheel$/i.test(window.location.hash)) { window.localStorage.setItem('stx_wheel_beta', '1'); }
+    wheelFlag = window.localStorage.getItem('stx_wheel_beta') === '1';
+  } catch (eWheel) {}
+  var wheelOn = isTools && !partnerPage && (isFile || !WHEEL_BETA || wheelFlag);
+  if (wheelOn) { PAGE_VIEWS.push('wheel'); } else if (!isTools && !WHEEL_BETA) { OTHER_VIEWS.push('wheel'); }
+  if (wheelOn && /^#stxwheel$/i.test(window.location.hash)) {
+    try { window.history.replaceState(null, '', window.location.pathname + window.location.search + '#wheel'); } catch (eWheel2) {}
+  }
   // Partnerpagina /partner/<slug>/tools (skin: partner-calculator-v1.html). Daar nooit onze
   // shopprijzen of winkelmand: de klant van de partner koopt niet bij ons. De kostprijscalculator
   // vraagt dan om de eigen aankoopprijs, en de winkellinks volgen root.stxPartnerShopUrl.
@@ -2752,6 +2767,450 @@
       if (STR[key]) { el.innerHTML = STR[key]; }
     });
   }
+  /* ==========================================================
+     COLOUR WHEEL (view #wheel op /tools), vierde tool, BETA (07/12/2026)
+     Zelfde indeling als de Colour Wheel PDF: 10 tintvakken x 8 ringen (licht binnen,
+     donker buiten), de 13 witten/grijzen/zwarten apart. Draaien door te slepen, een kleur
+     aantikken geeft paletten volgens de plaats op het wiel (contrast, buren, driehoek,
+     toon op toon). Alles wordt hier door de code gebouwd (nav-link, view, stijl), zodat een
+     in de builder opgeslagen kopie niets hoeft te bevatten. Nooit op een partnerpagina.
+     Aan/uit tijdens de beta: /tools#stxwheel en /tools#stxwheel-uit (zie WHEEL_BETA bovenaan).
+     ========================================================== */
+  (function wheelTool() {
+    Array.prototype.slice.call(root.querySelectorAll('#view-wheel, .side a[data-view="wheel"], style[data-stx-wh]')).forEach(function (el) {
+      if (el.parentNode) { el.parentNode.removeChild(el); }
+    });
+    if (!wheelOn) { return; }
+
+    var TXT = {
+      en: {
+        nav: 'Colour Wheel', beta: 'Beta', eyebrow: 'Tools / Colour wheel', h: 'Colour <span class="hl">wheel</span>',
+        lede: 'All 93 Sempertex colours on one wheel. Spin it, tap a colour and see which colours go with it. Every balloon is a real product.',
+        hint: 'Drag to spin, tap a colour', empty_h: 'Pick a colour to start', empty_p: 'Tap any colour on the wheel. You get four palettes built around it, ready to shop.',
+        t_contrast: 'Contrast', t_neighbours: 'Neighbours', t_triad: 'Triad', t_tone: 'Tone on tone',
+        d_contrast: 'Opposite sides of the wheel. Strong and lively.', d_neighbours: 'Next to each other on the wheel. Calm and easy on the eye.',
+        d_triad: 'Three points spread around the wheel. Playful and balanced.', d_tone: 'Light to dark in one colour family. Soft and elegant.',
+        neutral_h: 'Add a white, grey or black', neutral_p: 'They go with everything. Tap one to add it to your palette.',
+        shop: 'Shop', copied: 'Copied', pdf: 'Download the printable wheel (PDF)', aria: 'Sempertex colour wheel', left: 'Spin left', right: 'Spin right'
+      },
+      nl: {
+        nav: 'Kleurenwiel', beta: 'Beta', eyebrow: 'Tools / Kleurenwiel', h: '<span class="hl">Kleurenwiel</span>',
+        lede: 'Alle 93 Sempertex-kleuren op één wiel. Draai eraan, tik een kleur aan en zie welke kleuren erbij passen. Elke ballon is een echt product.',
+        hint: 'Sleep om te draaien, tik op een kleur', empty_h: 'Kies een kleur om te starten', empty_p: 'Tik op een kleur in het wiel. Je krijgt vier paletten rond die kleur, klaar om te bestellen.',
+        t_contrast: 'Contrast', t_neighbours: 'Buren', t_triad: 'Driehoek', t_tone: 'Toon op toon',
+        d_contrast: 'Tegenover elkaar op het wiel. Sterk en levendig.', d_neighbours: 'Naast elkaar op het wiel. Rustig en zacht voor het oog.',
+        d_triad: 'Drie punten verspreid over het wiel. Speels en in balans.', d_tone: 'Van licht naar donker in één kleurfamilie. Zacht en elegant.',
+        neutral_h: 'Voeg wit, grijs of zwart toe', neutral_p: 'Ze passen overal bij. Tik er een aan om hem aan je palet toe te voegen.',
+        shop: 'Shop', copied: 'Gekopieerd', pdf: 'Download het wiel om af te drukken (PDF)', aria: 'Sempertex kleurenwiel', left: 'Draai naar links', right: 'Draai naar rechts'
+      },
+      fr: {
+        nav: 'Roue chromatique', beta: 'Bêta', eyebrow: 'Outils / Roue chromatique', h: 'Roue <span class="hl">chromatique</span>',
+        lede: 'Les 93 couleurs Sempertex sur une seule roue. Faites-la tourner, touchez une couleur et voyez celles qui vont avec. Chaque ballon est un vrai produit.',
+        hint: 'Glissez pour tourner, touchez une couleur', empty_h: 'Choisissez une couleur pour commencer', empty_p: 'Touchez une couleur sur la roue. Vous obtenez quatre palettes autour de cette couleur, prêtes à commander.',
+        t_contrast: 'Contraste', t_neighbours: 'Voisines', t_triad: 'Triade', t_tone: 'Ton sur ton',
+        d_contrast: 'Face à face sur la roue. Fort et vivant.', d_neighbours: 'Côte à côte sur la roue. Calme et doux pour l’œil.',
+        d_triad: 'Trois points répartis sur la roue. Ludique et équilibré.', d_tone: 'Du clair au foncé dans une même famille. Doux et élégant.',
+        neutral_h: 'Ajoutez un blanc, un gris ou un noir', neutral_p: 'Ils vont avec tout. Touchez-en un pour l’ajouter à votre palette.',
+        shop: 'Shop', copied: 'Copié', pdf: 'Télécharger la roue à imprimer (PDF)', aria: 'Roue chromatique Sempertex', left: 'Tourner à gauche', right: 'Tourner à droite'
+      },
+      de: {
+        nav: 'Farbkreis', beta: 'Beta', eyebrow: 'Tools / Farbkreis', h: '<span class="hl">Farbkreis</span>',
+        lede: 'Alle 93 Sempertex-Farben auf einem Kreis. Dreh ihn, tippe eine Farbe an und sieh, welche Farben dazu passen. Jeder Ballon ist ein echtes Produkt.',
+        hint: 'Ziehen zum Drehen, Farbe antippen', empty_h: 'Wähle eine Farbe zum Start', empty_p: 'Tippe eine Farbe im Kreis an. Du bekommst vier Paletten rund um diese Farbe, bereit zum Bestellen.',
+        t_contrast: 'Kontrast', t_neighbours: 'Nachbarn', t_triad: 'Dreiklang', t_tone: 'Ton in Ton',
+        d_contrast: 'Gegenüber auf dem Kreis. Stark und lebendig.', d_neighbours: 'Nebeneinander auf dem Kreis. Ruhig und angenehm fürs Auge.',
+        d_triad: 'Drei Punkte über den Kreis verteilt. Verspielt und ausgewogen.', d_tone: 'Von hell nach dunkel in einer Farbfamilie. Sanft und elegant.',
+        neutral_h: 'Füge Weiß, Grau oder Schwarz hinzu', neutral_p: 'Sie passen zu allem. Tippe eine an, um sie deiner Palette hinzuzufügen.',
+        shop: 'Shop', copied: 'Kopiert', pdf: 'Kreis zum Ausdrucken herunterladen (PDF)', aria: 'Sempertex Farbkreis', left: 'Nach links drehen', right: 'Nach rechts drehen'
+      }
+    };
+    var W = TXT[lang] || TXT.en;
+    var PDF_URL = 'https://cdn.jsdelivr.net/gh/RobinRuttenBE/stx-website-custom-code@cd90899fdc844212b690f4d0f1a28075950b6c41/assets/charts/sempertex-colour-wheel.pdf';
+    var SECTORS = 10, TOP = 2, R_OUT = 492, R_IN = 104, C0 = 500;
+    var reduce = false;
+    try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+
+    /* ---------------- colours and layout (same recipe as the PDF) ---------------- */
+    function lab(hex) {
+      function f(u) { u = u / 255; return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); }
+      function g(v) { return v > 0.008856 ? Math.pow(v, 1 / 3) : 7.787 * v + 16 / 116; }
+      var r = f(parseInt(hex.substr(1, 2), 16)), gg = f(parseInt(hex.substr(3, 2), 16)), b = f(parseInt(hex.substr(5, 2), 16));
+      var x = (0.4124 * r + 0.3576 * gg + 0.1805 * b) / 0.95047, y = 0.2126 * r + 0.7152 * gg + 0.0722 * b, z = (0.0193 * r + 0.1192 * gg + 0.9505 * b) / 1.08883;
+      var L = 116 * g(y) - 16, a = 500 * (g(x) - g(y)), bb = 200 * (g(y) - g(z));
+      var h = Math.atan2(bb, a) * 180 / Math.PI; if (h < 0) { h += 360; }
+      return { L: L, C: Math.sqrt(a * a + bb * bb), h: h };
+    }
+    var all = [], byCode = {};
+    RANGES.forEach(function (r) {
+      r.colors.forEach(function (c) {
+        var l = lab(c.hex);
+        var o = { code: c.code, n: c.n, hex: c.hex, file: c.file, series: r.name, L: l.L, C: l.C, h: l.h, sector: -1, ring: -1 };
+        all.push(o); byCode[o.code] = o;
+      });
+    });
+    var byChroma = all.slice().sort(function (a, b) { return a.C - b.C; });
+    var nNeutral = all.length % SECTORS;
+    while ((all.length - nNeutral) / SECTORS > 8) { nNeutral += SECTORS; }
+    var neutrals = byChroma.slice(0, nNeutral).sort(function (a, b) { return b.L - a.L; });
+    var chroma = byChroma.slice(nNeutral).sort(function (a, b) { return ((a.h - 340 + 360) % 360) - ((b.h - 340 + 360) % 360); });
+    var PER = Math.floor(chroma.length / SECTORS);
+    var sectors = [];
+    for (var si = 0; si < SECTORS; si++) {
+      var sec = chroma.slice(si * PER, (si + 1) * PER).sort(function (a, b) { return b.L - a.L; });
+      sec.forEach(function (c, ri) { c.sector = si; c.ring = ri; });
+      sectors.push(sec);
+    }
+    var SPAN = 360 / SECTORS, BAND = (R_OUT - R_IN) / PER;
+    function mid(s) { return (s - TOP) * SPAN; }
+    function pol(r, deg) { var a = deg * Math.PI / 180; return [C0 + r * Math.sin(a), C0 - r * Math.cos(a)]; }
+    function fx(v) { return Math.round(v * 10) / 10; }
+    function ink(c) { return c.L < 62 ? '#fff' : '#1b073d'; }
+
+    /* ---------------- markup ---------------- */
+    var css = '' +
+      '.stx-insp .side a .wh-beta{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:999px;background:var(--yellow,#ffdb5a);color:var(--dark,#1b073d);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;vertical-align:middle}' +
+      '.stx-insp .stx-wh *,.stx-insp .stx-wh *::before,.stx-insp .stx-wh *::after{box-sizing:border-box}' +
+      '.stx-insp .stx-wh button{font-family:inherit;cursor:pointer}' +
+      '.stx-insp .stx-wh :focus-visible{outline:3px solid var(--yellow,#ffdb5a);outline-offset:2px}' +
+      '.stx-insp .stx-wh .wh-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}' +
+      '.stx-insp .stx-wh .wh-stage{position:relative;max-width:640px;width:100%;margin:0 auto;padding:4.5%}' +
+      '.stx-insp .stx-wh .wh-svg{display:block;width:100%;height:auto;outline:none;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;transition:transform .6s cubic-bezier(.2,.8,.2,1),filter .6s ease;filter:drop-shadow(0 10px 26px rgba(27,7,61,.14))}' +
+      '.stx-insp .stx-wh .wh-svg.is-drag{cursor:grabbing}' +
+      '.stx-insp .stx-wh .wh-stage.is-focus .wh-svg{transform:scale(1.1);filter:drop-shadow(0 18px 40px rgba(27,7,61,.26))}' +
+      '.stx-insp .stx-wh .wh-cell{stroke:#fff;stroke-width:2.2;cursor:pointer;transition:opacity .45s ease,stroke-width .3s ease}' +
+      '.stx-insp .stx-wh .wh-lab{font-weight:800;font-size:19px;pointer-events:none;transition:opacity .45s ease}' +
+      '.stx-insp .stx-wh .wh-svg:focus-visible{filter:drop-shadow(0 0 0 rgba(0,0,0,0)) drop-shadow(0 0 10px rgba(255,219,90,.95))}' +
+      '.stx-insp .stx-wh .has-pal .wh-cell{opacity:.2}' +
+      '.stx-insp .stx-wh .has-pal .wh-lab{opacity:.12}' +
+      '.stx-insp .stx-wh .has-pal .wh-cell.is-on{opacity:1;stroke-width:6}' +
+      '.stx-insp .stx-wh .has-pal .wh-lab.is-on{opacity:1}' +
+      '.stx-insp .stx-wh .wh-link{fill:none;stroke:#fff;stroke-width:6;stroke-linejoin:round;stroke-linecap:round;pointer-events:none;opacity:0;transition:opacity .5s ease .25s;filter:drop-shadow(0 0 3px rgba(27,7,61,.75))}' +
+      '.stx-insp .stx-wh .has-pal .wh-link{opacity:.9}' +
+      '.stx-insp .stx-wh .wh-hub{fill:#fff;transition:fill .5s ease;pointer-events:none}' +
+      '.stx-insp .stx-wh .wh-hub-code{font-weight:800;font-size:54px;pointer-events:none;transition:opacity .4s ease}' +
+      '.stx-insp .stx-wh .wh-hub-name{font-weight:700;font-size:17px;pointer-events:none;transition:opacity .4s ease}' +
+      '.stx-insp .stx-wh .wh-ctrl{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:14px;color:var(--purple,#6b3fb9);font-weight:700;font-size:14px}' +
+      '.stx-insp .stx-wh .wh-ctrl button{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--rule,#e8dcf5);background:#fff;color:var(--purple,#6b3fb9);font-size:18px;font-weight:800;line-height:1;transition:transform .16s ease,box-shadow .16s ease}' +
+      '.stx-insp .stx-wh .wh-ctrl button:hover{transform:scale(1.08);box-shadow:0 8px 22px rgba(107,63,185,.25)}' +
+      '.stx-insp .stx-wh .wh-neutral{margin-top:22px}' +
+      '.stx-insp .stx-wh .wh-neutral h3{font-size:17px;font-weight:800;margin:0 0 2px 0}' +
+      '.stx-insp .stx-wh .wh-neutral p{font-size:14px;margin:0 0 10px 0;color:rgba(27,7,61,.62)}' +
+      '.stx-insp .stx-wh .wh-chips{display:flex;flex-wrap:wrap;gap:8px}' +
+      '.stx-insp .stx-wh .wh-chip{position:relative;width:54px;height:54px;border-radius:12px;border:1.5px solid rgba(27,7,61,.14);font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;transition:transform .16s ease,box-shadow .16s ease}' +
+      '.stx-insp .stx-wh .wh-chip:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(27,7,61,.18)}' +
+      '.stx-insp .stx-wh .wh-chip.is-on{box-shadow:0 0 0 3px var(--purple,#6b3fb9)}' +
+      '.stx-insp .stx-wh .wh-panel{background:#fff;border:1.5px solid var(--rule,#e8dcf5);border-radius:18px;padding:clamp(18px,2.2vw,28px);min-height:300px}' +
+      '.stx-insp .stx-wh .wh-empty{text-align:center;padding:clamp(24px,5vw,60px) 8px;color:rgba(27,7,61,.62)}' +
+      '.stx-insp .stx-wh .wh-empty h3{font-size:22px;font-weight:800;color:var(--dark,#1b073d);margin:0 0 8px 0}' +
+      '.stx-insp .stx-wh .wh-empty p{font-size:15px;line-height:1.5;margin:0 auto;max-width:36ch}' +
+      '.stx-insp .stx-wh .wh-base{display:flex;align-items:center;gap:16px;margin-bottom:16px}' +
+      '.stx-insp .stx-wh .wh-base img{width:84px;height:auto;flex:0 0 auto;animation:wh-zoom .6s cubic-bezier(.2,.9,.25,1.15) both}' +
+      '.stx-insp .stx-wh .wh-base .wh-bt{animation:wh-fade .5s ease .12s both}' +
+      '.stx-insp .stx-wh .wh-base b{display:block;font-size:clamp(22px,2.3vw,30px);font-weight:800;line-height:1.1}' +
+      '.stx-insp .stx-wh .wh-base small{display:block;font-size:14px;font-weight:600;color:var(--purple,#6b3fb9);margin-top:3px}' +
+      '.stx-insp .stx-wh .wh-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}' +
+      '.stx-insp .stx-wh .wh-tab{background:#fff;border:1.5px solid var(--rule,#e8dcf5);border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;color:var(--purple,#6b3fb9);transition:background .16s ease,color .16s ease,transform .16s ease}' +
+      '.stx-insp .stx-wh .wh-tab:hover{transform:scale(1.04)}' +
+      '.stx-insp .stx-wh .wh-tab.is-on{background:var(--dark,#1b073d);border-color:var(--dark,#1b073d);color:#fff}' +
+      '.stx-insp .stx-wh .wh-desc{font-size:15px;line-height:1.5;color:rgba(27,7,61,.7);margin:0 0 14px 0;animation:wh-fade .45s ease both}' +
+      '.stx-insp .stx-wh .wh-balloons{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px}' +
+      '.stx-insp .stx-wh .wh-b{background:var(--purple-bg,#faf4ff);border:1.5px solid transparent;border-radius:14px;padding:12px 8px 10px 8px;text-align:center;animation:wh-in .5s cubic-bezier(.2,.8,.2,1) both;transition:border-color .16s ease,transform .16s ease}' +
+      '.stx-insp .stx-wh .wh-b:hover{border-color:var(--purple,#6b3fb9);transform:translateY(-2px)}' +
+      '.stx-insp .stx-wh .wh-b button{display:block;width:100%;background:none;border:0;padding:0;color:inherit}' +
+      '.stx-insp .stx-wh .wh-b img{width:62px;height:auto;margin:0 auto 6px auto;display:block}' +
+      '.stx-insp .stx-wh .wh-b b{display:block;font-size:17px;font-weight:800;line-height:1.1}' +
+      '.stx-insp .stx-wh .wh-b span{display:block;font-size:12.5px;font-weight:600;line-height:1.25;margin-top:2px}' +
+      '.stx-insp .stx-wh .wh-b em{display:block;font-style:normal;font-size:11.5px;color:rgba(27,7,61,.6);margin-top:1px}' +
+      '.stx-insp .stx-wh .wh-b a{display:inline-block;margin-top:7px;font-size:12px;font-weight:800;color:var(--purple,#6b3fb9);text-decoration:underline}' +
+      '.stx-insp .stx-wh .wh-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px;animation:wh-fade .5s ease .35s both}' +
+      '.stx-insp .stx-wh .wh-copy{background:#fff;border:1.5px solid var(--rule,#e8dcf5);border-radius:6px;padding:8px 14px;font-weight:800;font-size:13px;color:var(--purple,#6b3fb9)}' +
+      '.stx-insp .stx-wh .wh-pdf{display:inline-block;margin-top:16px;font-size:14px;font-weight:700;color:var(--purple,#6b3fb9);text-decoration:underline}' +
+      '@keyframes wh-in{from{opacity:0;transform:translateY(16px) scale(.86)}to{opacity:1;transform:none}}' +
+      '@keyframes wh-zoom{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}' +
+      '@keyframes wh-fade{from{opacity:0}to{opacity:1}}' +
+      '@media (max-width:900px){.stx-insp .stx-wh .wh-grid{display:flex;flex-direction:column;gap:18px}.stx-insp .stx-wh .wh-col-a{display:contents}.stx-insp .stx-wh .wh-stage{order:1}.stx-insp .stx-wh .wh-ctrl{order:2;margin-top:0}.stx-insp .stx-wh .wh-col-b{order:3}.stx-insp .stx-wh .wh-neutral{order:4;margin-top:0}.stx-insp .stx-wh .wh-panel{min-height:0}.stx-insp .stx-wh .wh-lab{font-size:21px}}' +
+      '@media (prefers-reduced-motion:reduce){.stx-insp .stx-wh *{animation:none!important;transition:none!important}}';
+    var st = document.createElement('style');
+    st.setAttribute('data-stx-wh', '1');
+    st.textContent = css;
+    root.appendChild(st);
+
+    var side = root.querySelector('.side');
+    if (side) {
+      var link = document.createElement('a');
+      link.href = '#wheel';
+      link.setAttribute('data-view', 'wheel');
+      link.innerHTML = esc(W.nav) + (WHEEL_BETA ? ' <span class="wh-beta">' + esc(W.beta) + '</span>' : '');
+      var after = side.querySelector('a[data-view="colour"]');
+      if (after && after.nextSibling) { side.insertBefore(link, after.nextSibling); } else { side.appendChild(link); }
+    }
+
+    var cells = '', labels = '';
+    sectors.forEach(function (sec, s) {
+      var m = mid(s), a0 = m - SPAN / 2, a1 = m + SPAN / 2;
+      sec.forEach(function (c, ri) {
+        var r0 = R_IN + ri * BAND, r1 = r0 + BAND;
+        var p1 = pol(r1, a0), p2 = pol(r1, a1), p3 = pol(r0, a1), p4 = pol(r0, a0);
+        cells += '<path class="wh-cell" data-code="' + c.code + '" fill="' + c.hex + '" d="M' + fx(p1[0]) + ' ' + fx(p1[1]) +
+          'A' + fx(r1) + ' ' + fx(r1) + ' 0 0 1 ' + fx(p2[0]) + ' ' + fx(p2[1]) + 'L' + fx(p3[0]) + ' ' + fx(p3[1]) +
+          'A' + fx(r0) + ' ' + fx(r0) + ' 0 0 0 ' + fx(p4[0]) + ' ' + fx(p4[1]) + 'Z"><title>' + esc(c.code + ' ' + c.n + ' (' + c.series + ')') + '</title></path>';
+        labels += '<text class="wh-lab" data-code="' + c.code + '" text-anchor="middle" fill="' + ink(c) + '" x="' + C0 + '" y="' + fx(C0 - (r0 + BAND / 2) + 7) +
+          '" transform="rotate(' + fx(m) + ' ' + C0 + ' ' + C0 + ')">' + c.code + '</text>';
+      });
+    });
+    var chips = neutrals.map(function (c) {
+      return '<button type="button" class="wh-chip" data-code="' + c.code + '" style="background:' + c.hex + ';color:' + ink(c) + '" title="' + esc(c.n + ' (' + c.series + ')') + '" aria-pressed="false">' + c.code + '</button>';
+    }).join('');
+
+    var view = document.createElement('section');
+    view.className = 'view';
+    view.id = 'view-wheel';
+    view.innerHTML = '<div class="stx-wh">' +
+      '<div class="eyebrow">' + esc(W.eyebrow) + '</div><h2>' + W.h + '</h2><p class="lede">' + esc(W.lede) + '</p>' +
+      '<div class="wh-grid"><div class="wh-col-a">' +
+        '<div class="wh-stage"><svg class="wh-svg" viewBox="0 0 1000 1000" role="img" aria-label="' + esc(W.aria) + '" tabindex="0">' +
+          '<g class="wh-spin"><g class="wh-cells">' + cells + '</g><g class="wh-links"></g><g class="wh-labels">' + labels + '</g></g>' +
+          '<circle class="wh-hub" cx="500" cy="500" r="' + (R_IN - 5) + '"></circle>' +
+          '<text class="wh-hub-code" x="500" y="512" text-anchor="middle"></text><text class="wh-hub-name" x="500" y="540" text-anchor="middle"></text>' +
+        '</svg></div>' +
+        '<div class="wh-ctrl"><button type="button" class="wh-left" aria-label="' + esc(W.left) + '">&#8630;</button><span>' + esc(W.hint) + '</span><button type="button" class="wh-right" aria-label="' + esc(W.right) + '">&#8631;</button></div>' +
+        '<div class="wh-neutral"><h3>' + esc(W.neutral_h) + '</h3><p>' + esc(W.neutral_p) + '</p><div class="wh-chips">' + chips + '</div></div>' +
+      '</div><div class="wh-col-b">' +
+        '<div class="wh-panel" aria-live="polite"><div class="wh-empty"><h3>' + esc(W.empty_h) + '</h3><p>' + esc(W.empty_p) + '</p></div></div>' +
+        '<a class="wh-pdf" href="' + PDF_URL + '" target="_blank" rel="noopener">' + esc(W.pdf) + '</a>' +
+      '</div></div></div>';
+    var anchor = root.querySelector('#view-colour');
+    if (anchor && anchor.parentNode) { anchor.parentNode.insertBefore(view, anchor.nextSibling); }
+    else { var cont = root.querySelector('.content') || root; cont.appendChild(view); }
+
+    var svg = view.querySelector('.wh-svg'), spin = view.querySelector('.wh-spin'), stage = view.querySelector('.wh-stage');
+    var cellsG = view.querySelector('.wh-cells'), linksG = view.querySelector('.wh-links'), panel = view.querySelector('.wh-panel');
+    var hub = view.querySelector('.wh-hub'), hubCode = view.querySelector('.wh-hub-code'), hubName = view.querySelector('.wh-hub-name');
+    var state = { rot: 0, base: null, type: 'contrast', extras: [], pal: [] };
+
+    /* ---------------- spinning ---------------- */
+    var raf = 0, vel = 0, drag = null, moved = 0, noClick = false, spunOnce = false;
+    function apply() { spin.setAttribute('transform', 'rotate(' + fx(state.rot) + ' ' + C0 + ' ' + C0 + ')'); }
+    function stop() { if (raf) { window.cancelAnimationFrame(raf); raf = 0; } }
+    function norm(d) { while (d > 180) { d -= 360; } while (d < -180) { d += 360; } return d; }
+    function angleAt(e) { var r = svg.getBoundingClientRect(); return Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2))) * 180 / Math.PI; }
+    function free() {
+      vel *= 0.95; state.rot += vel; apply();
+      raf = Math.abs(vel) > 0.06 ? window.requestAnimationFrame(free) : 0;
+    }
+    function rotateTo(target, ms) {
+      stop();
+      var from = state.rot, d = norm(target - from);
+      if (reduce || !ms) { state.rot = from + d; apply(); return; }
+      var t0 = 0;
+      function step(ts) {
+        if (!t0) { t0 = ts; }
+        var k = Math.min(1, (ts - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+        state.rot = from + d * e; apply();
+        raf = k < 1 ? window.requestAnimationFrame(step) : 0;
+      }
+      raf = window.requestAnimationFrame(step);
+    }
+    svg.addEventListener('pointerdown', function (e) {
+      if (e.button) { return; }
+      stop(); drag = { a: angleAt(e), t: Date.now() }; moved = 0; vel = 0;
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (!drag) { return; }
+      var a = angleAt(e), d = norm(a - drag.a), now = Date.now();
+      drag.a = a; state.rot += d; moved += Math.abs(d);
+      vel = d / Math.max(1, now - drag.t) * 16; drag.t = now;
+      if (moved > 3) { svg.classList.add('is-drag'); }
+      apply();
+    });
+    function endDrag() {
+      if (!drag) { return; }
+      drag = null; svg.classList.remove('is-drag');
+      if (moved > 3) {
+        noClick = true; window.setTimeout(function () { noClick = false; }, 60);
+        if (!spunOnce) { spunOnce = true; track('colour_wheel_spin', {}); }
+        if (!reduce && Math.abs(vel) > 0.3) { vel = Math.max(-28, Math.min(28, vel)); raf = window.requestAnimationFrame(free); }
+      }
+    }
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    svg.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); rotateTo(state.rot - SPAN, 350); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); rotateTo(state.rot + SPAN, 350); }
+    });
+    view.querySelector('.wh-left').addEventListener('click', function () { rotateTo(state.rot - SPAN, 450); });
+    view.querySelector('.wh-right').addEventListener('click', function () { rotateTo(state.rot + SPAN, 450); });
+
+    /* ---------------- palettes from the position on the wheel ---------------- */
+    function pick(s, ref, used) {
+      var sec = sectors[((s % SECTORS) + SECTORS) % SECTORS], best = null, bs = 1e9;
+      sec.forEach(function (c) {
+        if (used.indexOf(c.code) > -1) { return; }
+        var sc = Math.abs(c.L - ref.L) + 0.6 * Math.abs(c.C - ref.C);
+        if (sc < bs) { bs = sc; best = c; }
+      });
+      return best;
+    }
+    function tint(c, used) {
+      var sec = sectors[c.sector], best = null, bs = 1e9;
+      [22, -22].some(function (shift) {
+        sec.forEach(function (o) {
+          if (o.code === c.code || used.indexOf(o.code) > -1) { return; }
+          var dl = o.L - c.L;
+          if (shift > 0 ? dl < 12 : dl > -12) { return; }
+          var sc = Math.abs(dl - shift);
+          if (sc < bs) { bs = sc; best = o; }
+        });
+        return !!best;
+      });
+      return best;
+    }
+    function build(type, b) {
+      var out = [], used = [];
+      function add(c) { if (c && used.indexOf(c.code) === -1) { out.push(c); used.push(c.code); } return c; }
+      if (type === 'neighbours') {
+        var l = pick(b.sector - 1, b, [b.code]);
+        add(l); add(b); add(pick(b.sector + 1, b, used)); add(tint(b, used));
+      } else if (type === 'triad') {
+        add(b); add(pick(b.sector + 3, b, used)); add(pick(b.sector + 7, b, used));
+      } else if (type === 'tone') {
+        var sec = sectors[b.sector], others = sec.filter(function (c) { return c.code !== b.code; });
+        var picks = [b];
+        if (others.length) { picks.push(others[0]); }
+        if (others.length > 1) { picks.push(others[others.length - 1]); }
+        if (others.length > 2) { picks.push(others[Math.floor(others.length / 2)]); }
+        picks.sort(function (x, y) { return y.L - x.L; }).forEach(add);
+      } else {
+        add(b); add(tint(b, used));
+        var comp = add(pick(b.sector + 5, b, used));
+        if (comp) { add(tint(comp, used)); }
+      }
+      return out;
+    }
+
+    /* ---------------- rendering ---------------- */
+    function img(c) { return CONFIG.balloonImgBase && c.file ? '<img src="' + CONFIG.balloonImgBase + c.file + '" alt="" loading="lazy">' : ''; }
+    function fullPalette() {
+      return state.pal.concat(state.extras.map(function (code) { return byCode[code]; }));
+    }
+    function renderPanel() {
+      var b = byCode[state.base];
+      var types = ['contrast', 'neighbours', 'triad', 'tone'];
+      var list = fullPalette();
+      var html = '<div class="wh-base">' + img(b) + '<div class="wh-bt"><b>' + esc(b.code + ' ' + b.n) + '</b><small>' + esc(b.series) + '</small></div></div>' +
+        '<div class="wh-tabs" role="tablist">' + types.map(function (ty) {
+          return '<button type="button" class="wh-tab' + (ty === state.type ? ' is-on' : '') + '" role="tab" aria-selected="' + (ty === state.type) + '" data-type="' + ty + '">' + esc(W['t_' + ty]) + '</button>';
+        }).join('') + '</div>' +
+        '<p class="wh-desc">' + esc(W['d_' + state.type]) + '</p><div class="wh-balloons">' +
+        list.map(function (c, i) {
+          var url = shopUrl(c.code);
+          return '<div class="wh-b" style="animation-delay:' + (120 + i * 90) + 'ms"><button type="button" data-code="' + c.code + '">' + img(c) +
+            '<b>' + c.code + '</b><span>' + esc(c.n) + '</span><em>' + esc(c.series) + '</em></button>' +
+            (url ? '<a class="js-shop" href="' + url + '" target="_blank" rel="noopener" data-code="' + c.code + '">' + esc(W.shop) + '</a>' : '') + '</div>';
+        }).join('') + '</div>' +
+        '<div class="wh-actions"><button type="button" class="btn-cart js-cart wh-cart" title="' + esc(STR.ct_pal_cart_tip || '') + '">' + esc(STR.ct_pal_cart || 'Add to cart') + '</button>' +
+        '<button type="button" class="wh-copy">' + esc(STR.ct_pal_copy || 'Copy') + '</button></div>';
+      panel.innerHTML = html;
+    }
+    function renderWheel() {
+      var list = state.pal, on = {};
+      list.forEach(function (c) { on[c.code] = 1; });
+      Array.prototype.slice.call(view.querySelectorAll('.wh-cell, .wh-lab')).forEach(function (el) {
+        el.classList.toggle('is-on', !!on[el.getAttribute('data-code')]);
+      });
+      Array.prototype.slice.call(cellsG.querySelectorAll('.wh-cell.is-on')).forEach(function (el) { cellsG.appendChild(el); });
+      var pts = list.map(function (c) { return pol(R_IN + (c.ring + 0.5) * BAND, mid(c.sector)); });
+      var svgNs = '';
+      if (pts.length > 1) {
+        var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + fx(p[0]) + ' ' + fx(p[1]); }).join('') + (pts.length > 2 && state.type !== 'tone' ? 'Z' : '');
+        svgNs += '<path class="wh-link" d="' + d + '"></path>';
+      }
+      linksG.innerHTML = svgNs;
+      var b = byCode[state.base];
+      spin.classList.toggle('has-pal', !!b);
+      stage.classList.toggle('is-focus', !!b);
+      if (b) {
+        hub.style.fill = b.hex;
+        hubCode.textContent = b.code; hubCode.setAttribute('fill', ink(b));
+        hubName.textContent = b.n; hubName.setAttribute('fill', ink(b));
+      }
+      Array.prototype.slice.call(view.querySelectorAll('.wh-chip')).forEach(function (ch) {
+        var isOn = state.extras.indexOf(ch.getAttribute('data-code')) > -1;
+        ch.classList.toggle('is-on', isOn); ch.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+      });
+    }
+    function setBase(code, how) {
+      var b = byCode[code];
+      if (!b || b.sector < 0) { return; }
+      state.base = code;
+      state.pal = build(state.type, b);
+      renderWheel(); renderPanel();
+      rotateTo(-mid(b.sector), 700);
+      if (how !== 'palette' && window.innerWidth <= 900 && panel.scrollIntoView) {
+        window.setTimeout(function () { try { panel.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' }); } catch (eS) {} }, 650);
+      }
+      track('colour_wheel_pick', { code: code, harmony: state.type, via: how || 'wheel' });
+    }
+    function setType(type) {
+      if (!state.base) { return; }
+      state.type = type;
+      state.pal = build(type, byCode[state.base]);
+      renderWheel(); renderPanel();
+      track('colour_wheel_harmony', { code: state.base, harmony: type });
+    }
+    cellsG.addEventListener('click', function (e) {
+      if (noClick) { return; }
+      var el = e.target.closest ? e.target.closest('.wh-cell') : null;
+      if (el) { setBase(el.getAttribute('data-code'), 'wheel'); }
+    });
+    view.querySelector('.wh-chips').addEventListener('click', function (e) {
+      var ch = e.target.closest ? e.target.closest('.wh-chip') : null;
+      if (!ch) { return; }
+      var code = ch.getAttribute('data-code'), i = state.extras.indexOf(code);
+      if (i > -1) { state.extras.splice(i, 1); } else { state.extras.push(code); if (state.extras.length > 2) { state.extras.shift(); } }
+      renderWheel();
+      if (state.base) { renderPanel(); }
+      track('colour_wheel_neutral', { code: code, on: i === -1 });
+    });
+    panel.addEventListener('click', function (e) {
+      var tEl = e.target.closest ? e.target : null;
+      if (!tEl) { return; }
+      var tab = tEl.closest('.wh-tab'), bal = tEl.closest('.wh-b button'), cart = tEl.closest('.wh-cart'), copy = tEl.closest('.wh-copy');
+      if (tab) { setType(tab.getAttribute('data-type')); return; }
+      if (bal) {
+        var code = bal.getAttribute('data-code');
+        if (byCode[code] && byCode[code].sector > -1 && code !== state.base) { setBase(code, 'palette'); }
+        return;
+      }
+      var codes = fullPalette().map(function (c) { return c.code; });
+      if (cart && root.stxShop) {
+        root.stxShop.addSizes(codes, ['R5', 'R12', 'R18'], cart, 'wheel_cart', { base: state.base, harmony: state.type });
+        return;
+      }
+      if (copy) {
+        var text = fullPalette().map(function (c) { return c.series + ' ' + c.n + ' ' + c.code; }).join(', ');
+        var done = function () { var lbl = copy.textContent; copy.textContent = W.copied; window.setTimeout(function () { copy.textContent = lbl; }, 1500); };
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, function () {}); }
+          else { var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done(); }
+        } catch (err) {}
+        track('colour_wheel_copy', { codes: codes.join(','), harmony: state.type });
+      }
+    });
+
+    /* ---------------- first show: a short spin to show that it turns ---------------- */
+    var shown = false;
+    root.stxWheelShow = function () {
+      if (shown) { return; }
+      shown = true;
+      if (reduce) { apply(); return; }
+      state.rot = -70; apply();
+      rotateTo(0, 1100);
+    };
+    root.stxWheel = { sectors: sectors, neutrals: neutrals, state: state, setBase: setBase, setType: setType, build: build };
+    apply();
+  })();
+
   // Zijmenu per pagina: label en alleen de links van deze pagina.
   (function pageNav() {
     var lbl = root.querySelector('.side .side-label');
@@ -2774,7 +3233,7 @@
 
   // ---- ROUTER ----
   var views = PAGE_VIEWS;
-  var ALL_VIEWS = ['tutorials', 'colours', 'calculator', 'cost', 'colour', 'downloads'];
+  var ALL_VIEWS = ['tutorials', 'colours', 'calculator', 'cost', 'colour', 'wheel', 'downloads'];
   // Pad van de andere pagina, met taalprefix (en_GB, fr, de; nl zonder).
   function otherPageUrl(view) {
     return shopPrefix + (isTools ? '/inspiration' : '/tools') + '#' + view;
@@ -2794,6 +3253,9 @@
     // het eerstvolgende frame, anders start hij op minimumformaat.
     if (name === 'calculator' && typeof root.stxCalcResize === 'function') {
       window.requestAnimationFrame(root.stxCalcResize);
+    }
+    if (name === 'wheel' && typeof root.stxWheelShow === 'function') {
+      window.requestAnimationFrame(root.stxWheelShow);
     }
     track('inspiration_view', { view: name, page: isTools ? 'tools' : 'inspiration' });
   }
