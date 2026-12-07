@@ -1363,7 +1363,7 @@
   // Colour Wheel (vierde tool, 07/12/2026): BETA. Alleen zichtbaar voor wie /tools#stxwheel opende
   // (blijft bewaard in deze browser, uit met /tools#stxwheel-uit). Live voor iedereen: WHEEL_BETA = false.
   // Nooit op een partnerpagina.
-  var WHEEL_BETA = true;
+  var WHEEL_BETA = false;
   var wheelFlag = false;
   try {
     if (/^#stxwheel-uit$/i.test(window.location.hash)) { window.localStorage.removeItem('stx_wheel_beta'); }
@@ -2791,7 +2791,7 @@
         d_contrast: 'Opposite sides of the wheel. Strong and lively.', d_neighbours: 'Next to each other on the wheel. Calm and easy on the eye.',
         d_triad: 'Three points spread around the wheel. Playful and balanced.', d_tone: 'Light to dark in one colour family. Soft and elegant.',
         neutral_h: 'Add a white, grey or black', neutral_p: 'They go with everything. Tap one to add it to your palette.',
-        shop: 'Shop', copied: 'Copied', pdf: 'Download the printable wheel (PDF)', aria: 'Sempertex colour wheel', left: 'Spin left', right: 'Spin right'
+        shop: 'Shop', copied: 'Copied', reset: 'Clear selection', pdf: 'Download the printable wheel (PDF)', aria: 'Sempertex colour wheel', left: 'Spin left', right: 'Spin right'
       },
       nl: {
         nav: 'Kleurenwiel', beta: 'Beta', eyebrow: 'Tools / Kleurenwiel', h: '<span class="hl">Kleurenwiel</span>',
@@ -2801,7 +2801,7 @@
         d_contrast: 'Tegenover elkaar op het wiel. Sterk en levendig.', d_neighbours: 'Naast elkaar op het wiel. Rustig en zacht voor het oog.',
         d_triad: 'Drie punten verspreid over het wiel. Speels en in balans.', d_tone: 'Van licht naar donker in één kleurfamilie. Zacht en elegant.',
         neutral_h: 'Voeg wit, grijs of zwart toe', neutral_p: 'Ze passen overal bij. Tik er een aan om hem aan je palet toe te voegen.',
-        shop: 'Shop', copied: 'Gekopieerd', pdf: 'Download het wiel om af te drukken (PDF)', aria: 'Sempertex kleurenwiel', left: 'Draai naar links', right: 'Draai naar rechts'
+        shop: 'Shop', copied: 'Gekopieerd', reset: 'Wis keuze', pdf: 'Download het wiel om af te drukken (PDF)', aria: 'Sempertex kleurenwiel', left: 'Draai naar links', right: 'Draai naar rechts'
       },
       fr: {
         nav: 'Roue chromatique', beta: 'Bêta', eyebrow: 'Outils / Roue chromatique', h: 'Roue <span class="hl">chromatique</span>',
@@ -2811,7 +2811,7 @@
         d_contrast: 'Face à face sur la roue. Fort et vivant.', d_neighbours: 'Côte à côte sur la roue. Calme et doux pour l’œil.',
         d_triad: 'Trois points répartis sur la roue. Ludique et équilibré.', d_tone: 'Du clair au foncé dans une même famille. Doux et élégant.',
         neutral_h: 'Ajoutez un blanc, un gris ou un noir', neutral_p: 'Ils vont avec tout. Touchez-en un pour l’ajouter à votre palette.',
-        shop: 'Shop', copied: 'Copié', pdf: 'Télécharger la roue à imprimer (PDF)', aria: 'Roue chromatique Sempertex', left: 'Tourner à gauche', right: 'Tourner à droite'
+        shop: 'Shop', copied: 'Copié', reset: 'Effacer la sélection', pdf: 'Télécharger la roue à imprimer (PDF)', aria: 'Roue chromatique Sempertex', left: 'Tourner à gauche', right: 'Tourner à droite'
       },
       de: {
         nav: 'Farbkreis', beta: 'Beta', eyebrow: 'Tools / Farbkreis', h: '<span class="hl">Farbkreis</span>',
@@ -2821,7 +2821,7 @@
         d_contrast: 'Gegenüber auf dem Kreis. Stark und lebendig.', d_neighbours: 'Nebeneinander auf dem Kreis. Ruhig und angenehm fürs Auge.',
         d_triad: 'Drei Punkte über den Kreis verteilt. Verspielt und ausgewogen.', d_tone: 'Von hell nach dunkel in einer Farbfamilie. Sanft und elegant.',
         neutral_h: 'Füge Weiß, Grau oder Schwarz hinzu', neutral_p: 'Sie passen zu allem. Tippe eine an, um sie deiner Palette hinzuzufügen.',
-        shop: 'Shop', copied: 'Kopiert', pdf: 'Kreis zum Ausdrucken herunterladen (PDF)', aria: 'Sempertex Farbkreis', left: 'Nach links drehen', right: 'Nach rechts drehen'
+        shop: 'Shop', copied: 'Kopiert', reset: 'Auswahl löschen', pdf: 'Kreis zum Ausdrucken herunterladen (PDF)', aria: 'Sempertex Farbkreis', left: 'Nach links drehen', right: 'Nach rechts drehen'
       }
     };
     var W = TXT[lang] || TXT.en;
@@ -2887,6 +2887,8 @@
       '.stx-insp .stx-wh .wh-link{fill:none;stroke:#fff;stroke-width:6;stroke-linejoin:round;stroke-linecap:round;pointer-events:none;opacity:0;transition:opacity .5s ease .25s;filter:drop-shadow(0 0 3px rgba(27,7,61,.75))}' +
       '.stx-insp .stx-wh .has-pal .wh-link{opacity:.9}' +
       '.stx-insp .stx-wh .wh-hub{fill:#fff;transition:fill .5s ease;pointer-events:none}' +
+      '.stx-insp .stx-wh .wh-stage.is-focus .wh-hub{pointer-events:auto;cursor:pointer}' +
+      '.stx-insp .stx-wh .wh-reset{background:none;border:0;padding:8px 4px;font-weight:700;font-size:13px;color:var(--purple,#6b3fb9);text-decoration:underline}' +
       '.stx-insp .stx-wh .wh-hub-code{font-weight:800;font-size:54px;pointer-events:none;transition:opacity .4s ease}' +
       '.stx-insp .stx-wh .wh-hub-name{font-weight:700;font-size:17px;pointer-events:none;transition:opacity .4s ease}' +
       '.stx-insp .stx-wh .wh-ctrl{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:14px;color:var(--purple,#6b3fb9);font-weight:700;font-size:14px}' +
@@ -3109,7 +3111,8 @@
             (url ? '<a class="js-shop" href="' + url + '" target="_blank" rel="noopener" data-code="' + c.code + '">' + esc(W.shop) + '</a>' : '') + '</div>';
         }).join('') + '</div>' +
         '<div class="wh-actions"><button type="button" class="btn-cart js-cart wh-cart" title="' + esc(STR.ct_pal_cart_tip || '') + '">' + esc(STR.ct_pal_cart || 'Add to cart') + '</button>' +
-        '<button type="button" class="wh-copy">' + esc(STR.ct_pal_copy || 'Copy') + '</button></div>';
+        '<button type="button" class="wh-copy">' + esc(STR.ct_pal_copy || 'Copy') + '</button>' +
+        '<button type="button" class="wh-reset">' + esc(W.reset) + '</button></div>';
       panel.innerHTML = html;
     }
     function renderWheel() {
@@ -3133,7 +3136,7 @@
         hub.style.fill = b.hex;
         hubCode.textContent = b.code; hubCode.setAttribute('fill', ink(b));
         hubName.textContent = b.n; hubName.setAttribute('fill', ink(b));
-      }
+      } else { hub.style.fill = ''; hubCode.textContent = ''; hubName.textContent = ''; }
       Array.prototype.slice.call(view.querySelectorAll('.wh-chip')).forEach(function (ch) {
         var isOn = state.extras.indexOf(ch.getAttribute('data-code')) > -1;
         ch.classList.toggle('is-on', isOn); ch.setAttribute('aria-pressed', isOn ? 'true' : 'false');
@@ -3151,6 +3154,16 @@
       }
       track('colour_wheel_pick', { code: code, harmony: state.type, via: how || 'wheel' });
     }
+    function clearBase() {
+      if (!state.base && !state.extras.length) { return; }
+      state.base = null; state.pal = []; state.extras = [];
+      renderWheel();
+      panel.innerHTML = '<div class="wh-empty"><h3>' + esc(W.empty_h) + '</h3><p>' + esc(W.empty_p) + '</p></div>';
+      rotateTo(0, 600);
+      track('colour_wheel_reset', {});
+    }
+    hub.addEventListener('click', clearBase);
+    svg.addEventListener('keydown', function (e) { if (e.key === 'Escape') { clearBase(); } });
     function setType(type) {
       if (!state.base) { return; }
       state.type = type;
@@ -3161,7 +3174,7 @@
     cellsG.addEventListener('click', function (e) {
       if (noClick) { return; }
       var el = e.target.closest ? e.target.closest('.wh-cell') : null;
-      if (el) { setBase(el.getAttribute('data-code'), 'wheel'); }
+      if (el) { if (el.getAttribute('data-code') === state.base) { clearBase(); } else { setBase(el.getAttribute('data-code'), 'wheel'); } }
     });
     view.querySelector('.wh-chips').addEventListener('click', function (e) {
       var ch = e.target.closest ? e.target.closest('.wh-chip') : null;
@@ -3177,6 +3190,7 @@
       if (!tEl) { return; }
       var tab = tEl.closest('.wh-tab'), bal = tEl.closest('.wh-b button'), cart = tEl.closest('.wh-cart'), copy = tEl.closest('.wh-copy');
       if (tab) { setType(tab.getAttribute('data-type')); return; }
+      if (tEl.closest('.wh-reset')) { clearBase(); return; }
       if (bal) {
         var code = bal.getAttribute('data-code');
         if (byCode[code] && byCode[code].sector > -1 && code !== state.base) { setBase(code, 'palette'); }
@@ -3207,7 +3221,7 @@
       state.rot = -70; apply();
       rotateTo(0, 1100);
     };
-    root.stxWheel = { sectors: sectors, neutrals: neutrals, state: state, setBase: setBase, setType: setType, build: build };
+    root.stxWheel = { sectors: sectors, neutrals: neutrals, state: state, setBase: setBase, setType: setType, build: build, clear: clearBase };
     apply();
   })();
 
