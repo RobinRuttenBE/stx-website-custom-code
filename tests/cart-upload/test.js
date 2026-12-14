@@ -25,6 +25,7 @@ function capQty(tid, q) { return stock[tid] === undefined ? q : Math.min(q, stoc
 let fakeCart = {};   // line_id -> { tid, qty }
 let lineByTid = {};  // template id -> line_id
 let nextLineId = 1000;
+let netFailOnce = {}, alwaysFail = {}; // test 9b: flaky /shop/cart/update
 let inFlight = 0, maxInFlight = 0; // concurrent /shop/cart/update calls: the empty button must never go above 1
 function cartTotal() { return Object.keys(fakeCart).reduce((a, k) => a + fakeCart[k].qty, 0); }
 function cartQtyOf(tid) { const lid = lineByTid[tid]; return lid ? fakeCart[lid].qty : 0; }
@@ -103,6 +104,8 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/shop/cart/update') {
       updateCalls.push(body.params);
       const lid = body.params.line_id;
+      if (netFailOnce[lid]) { delete netFailOnce[lid]; return req.socket.destroy(); } // dropped connection, like Safari 'Load failed'
+      if (alwaysFail[lid]) return res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { message: 'Odoo Server Error', data: { message: 'Simulated lock' } } }));
       inFlight++; maxInFlight = Math.max(maxInFlight, inFlight);
       await new Promise(r => setTimeout(r, 25)); // the live shop re-renders the whole cart per call, so it is slow
       inFlight--;
@@ -246,6 +249,25 @@ function assert(c, msg) { if (!c) { console.error('FAIL', msg); process.exitCode
   delete fakeCart[ghost];
   await page.goto('about:blank'); await page.goto(base + '/shop/cart'); await page.waitForSelector('#stx-upl:not([hidden])');
   assert(await page.$eval('.stx-empty-btn', e => e.hidden), 'empty cart: no empty button');
+  // 9b. emptying survives a flaky shop (14/12/2026): dropped connections are retried, a line that is already gone on the
+  // server does not count as failed, and a line that keeps failing is reported after a second round.
+  for (let i = 0; i < 30; i++) { const lid = ++nextLineId; fakeCart[lid] = { tid: 500000 + i, qty: 2 }; lineByTid[500000 + i] = lid; }
+  const ids9b = Object.keys(fakeCart).map(Number);
+  await page.goto('about:blank'); await page.goto(base + '/shop/cart'); await page.waitForSelector('#stx-upl:not([hidden])');
+  ids9b.forEach((lid, i) => { if (i % 3 === 0) netFailOnce[lid] = true; });
+  const goneLid = ids9b[1], stuckLid = ids9b[2];
+  delete lineByTid[fakeCart[goneLid].tid]; delete fakeCart[goneLid]; // on screen, but already removed on the server
+  alwaysFail[stuckLid] = true;
+  updateCalls = []; maxInFlight = 0;
+  await page.click('.stx-empty-btn'); await page.waitForTimeout(150); await page.click('.stx-empty-btn');
+  await page.waitForURL(/\/shop\/cart$/, { timeout: 60000 }); await page.waitForSelector('.stx-empty-msg:not([hidden])', { timeout: 60000 });
+  assert(Object.keys(fakeCart).length === 1 && fakeCart[stuckLid], 'flaky: every line gone except the one the shop refuses (' + Object.keys(fakeCart).length + ' left)');
+  assert(Object.keys(netFailOnce).length === 0, 'flaky: every dropped connection was retried');
+  assert(updateCalls.filter(c => c.line_id === stuckLid).length === 6, 'flaky: refused line tried 3 times in 2 rounds (' + updateCalls.filter(c => c.line_id === stuckLid).length + ')');
+  assert(maxInFlight === 1, 'flaky: still never more than 1 update at a time (max ' + maxInFlight + ')');
+  const flakyEmptyTxt = await page.textContent('.stx-empty-msg');
+  assert(flakyEmptyTxt.includes('(29 regels verwijderd)') && flakyEmptyTxt.includes('1 regels konden niet verwijderd worden'), 'flaky: honest result, the already gone line counts as removed: ' + flakyEmptyTxt.trim());
+  alwaysFail = {}; Object.keys(fakeCart).forEach(k => delete fakeCart[k]); lineByTid = {};
   // 10. stock: out of stock is shown and not added, less stock gets an input set to what is there
   const T_R12005 = 3979, T_N260080 = 3811, T_LOL6015 = 3689;
   Object.keys(fakeCart).forEach(k => delete fakeCart[k]); lineByTid = {};

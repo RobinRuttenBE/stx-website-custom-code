@@ -959,23 +959,88 @@
     }
     disarmEmpty();
     busy(true);
-    var removed = 0, failed = 0, n = lines.length;
+    /* Robuuster sinds 14/12/2026. In 30 dagen bleef bij 19 van de 63 keer leegmaken een deel staan (30% van de
+       regels), vooral op Safari: elke regel kreeg maar een poging. Nu: tot 3 pogingen per regel met een pauze,
+       wachten tot het tabblad weer zichtbaar is (Safari breekt verzoeken af op de achtergrond), en aan het eind
+       het echte mandje nalezen en wat er nog staat een tweede keer proberen. De reden van een mislukking gaat
+       mee naar PostHog (cart_empty_done: reason). */
+    var TRIES = 3, n = lines.length, doneCount = 0, retries = 0, rounds = 0, firstReason = '';
     track('cart_empty_started', { lines: n });
-    function step(k) {
-      if (k >= n) {
-        track('cart_empty_done', { lines: n, removed: removed, failed: failed });
-        try { sessionStorage.setItem(RESULT_KEY, JSON.stringify({ kind: 'empty', removed: removed, failed: failed })); } catch (e) {}
-        location.href = shopPrefix + '/shop/cart';
-        return;
-      }
-      emptyLabel(t('emptying', { i: k + 1, n: n }));
-      var l = lines[k];
-      rpc('/shop/cart/update', { line_id: l.lid, product_id: l.pid, quantity: 0 }, function (res) {
-        if (res) { removed++; } else { failed++; }
-        step(k + 1);
+    function removeOnce(l, cb) {
+      fetch('/shop/cart/update', {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', method: 'call', id: Date.now(), params: { line_id: l.lid, product_id: l.pid, quantity: 0 } })
+      }).then(function (r) {
+        if (!r.ok) { cb(false, 'http ' + r.status); return null; }
+        return r.json().then(function (d) {
+          if (d && !d.error && d.result) { cb(true, ''); return; }
+          var e = d && d.error, m = e ? ((e.data && e.data.message) || e.message || 'error') : 'empty result';
+          cb(false, 'server: ' + String(m).split('\n')[0].slice(0, 100));
+        });
+      }).catch(function (err) {
+        cb(false, (document.hidden ? 'network (tab hidden): ' : 'network: ') + String((err && err.message) || err).slice(0, 80));
       });
     }
-    step(0);
+    function whenVisible(cb) {
+      if (!document.hidden) { cb(); return; }
+      var fired = false;
+      function go() { if (fired) { return; } fired = true; document.removeEventListener('visibilitychange', onVis); cb(); }
+      function onVis() { if (!document.hidden) { go(); } }
+      document.addEventListener('visibilitychange', onVis);
+      setTimeout(go, 60000);
+    }
+    function removeLine(l, attempt, cb) {
+      whenVisible(function () {
+        removeOnce(l, function (ok, why) {
+          if (ok) { cb(true); return; }
+          if (!firstReason) { firstReason = why; }
+          if (attempt >= TRIES) { cb(false); return; }
+          retries++;
+          setTimeout(function () { removeLine(l, attempt + 1, cb); }, 700 * attempt);
+        });
+      });
+    }
+    /* Welke regels staan echt nog in het mandje? null = niet te lezen. */
+    function stillInCart(cb) {
+      fetch(shopPrefix + '/shop/cart', { credentials: 'same-origin' })
+        .then(function (r) { if (!r.ok) { throw new Error('http ' + r.status); } return r.text(); })
+        .then(function (html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html'), ids = {};
+          Array.prototype.forEach.call(doc.querySelectorAll('input.js_quantity[data-line-id]'), function (el) {
+            var lid = parseInt(el.getAttribute('data-line-id'), 10);
+            if (lid) { ids[lid] = true; }
+          });
+          cb(ids);
+        }).catch(function () { cb(null); });
+    }
+    function finish(failed) {
+      var removed = n - failed;
+      track('cart_empty_done', { lines: n, removed: removed, failed: failed, retries: retries, rounds: rounds, reason: firstReason });
+      try { sessionStorage.setItem(RESULT_KEY, JSON.stringify({ kind: 'empty', removed: removed, failed: failed })); } catch (e) {}
+      location.href = shopPrefix + '/shop/cart';
+    }
+    function pass(todo) {
+      rounds++;
+      var bad = [];
+      function step(k) {
+        if (k >= todo.length) {
+          if (!bad.length) { finish(0); return; }
+          stillInCart(function (ids) {
+            var left = ids ? bad.filter(function (l) { return ids[l.lid]; }) : bad;
+            if (!left.length || rounds >= 2) { finish(left.length); return; }
+            setTimeout(function () { pass(left); }, 1500);
+          });
+          return;
+        }
+        emptyLabel(t('emptying', { i: Math.min(doneCount + 1, n), n: n }));
+        removeLine(todo[k], 1, function (ok) {
+          if (ok) { doneCount++; } else { bad.push(todo[k]); }
+          step(k + 1);
+        });
+      }
+      step(0);
+    }
+    pass(lines);
   }
 })();
 </script>
