@@ -1354,10 +1354,17 @@
   // Paden waarop deze sectie mag tonen (testpagina mag hier later uit)
   var PAGE_PATHS = ['/inspiration', '/inspiratie', '/test-inspo', '/tools'];
   var onPage = PAGE_PATHS.some(function (pp) { return p.slice(-pp.length) === pp; });
+  // ---- EMBED (14/12/2026) ----
+  // Losse pagina buiten Odoo die in een kader op de site van iemand anders staat (eerste: Blow It With Bex).
+  // De gastpagina zet window.STX_EMBED = { key: 'bex', views: ['calculator', 'colour', 'wheel'], lang: 'en' }
+  // voor ze dit bestand inlaadt. Dan: alleen die tools, nooit onze prijzen, winkelmand of links naar onze
+  // andere pagina's (zelfde regels als een partnerpagina), en opslag apart per embed.
+  var EMBED = (window.STX_EMBED && typeof window.STX_EMBED === 'object') ? window.STX_EMBED : null;
+  if (EMBED) { onPage = true; }
   // ---- PAGINA ----
   // Zelfde bestand op twee paginas: /tools toont de twee calculators,
   // /inspiration de rest. Lokaal (file:) kies je met ?page=tools.
-  var isTools = p.slice(-6) === '/tools' || (isFile && /[?&]page=tools\b/.test(window.location.search));
+  var isTools = !!EMBED || p.slice(-6) === '/tools' || (isFile && /[?&]page=tools\b/.test(window.location.search));
   var PAGE_VIEWS = isTools ? ['calculator', 'cost', 'colour'] : ['tutorials', 'colours', 'downloads'];
   var OTHER_VIEWS = isTools ? ['tutorials', 'colours', 'downloads'] : ['calculator', 'cost', 'colour'];
   // Colour Wheel (vierde tool, 07/12/2026): BETA. Alleen zichtbaar voor wie /tools#stxwheel opende
@@ -1372,16 +1379,23 @@
   } catch (eWheel) {}
   var wheelOn = isTools && !partnerPage && (isFile || !WHEEL_BETA || wheelFlag);
   if (wheelOn) { PAGE_VIEWS.push('wheel'); } else if (!isTools && !WHEEL_BETA) { OTHER_VIEWS.push('wheel'); }
+  if (EMBED) {
+    var embedViews = (EMBED.views || []).filter(function (v) { return ['calculator', 'cost', 'colour', 'wheel'].indexOf(v) > -1; });
+    PAGE_VIEWS = embedViews.length ? embedViews : ['calculator', 'colour', 'wheel'];
+    OTHER_VIEWS = [];
+    wheelOn = PAGE_VIEWS.indexOf('wheel') > -1;
+  }
   if (wheelOn && /^#stxwheel$/i.test(window.location.hash)) {
     try { window.history.replaceState(null, '', window.location.pathname + window.location.search + '#wheel'); } catch (eWheel2) {}
   }
   // Partnerpagina /partner/<slug>/tools (skin: partner-calculator-v1.html). Daar nooit onze
   // shopprijzen of winkelmand: de klant van de partner koopt niet bij ons. De kostprijscalculator
   // vraagt dan om de eigen aankoopprijs, en de winkellinks volgen root.stxPartnerShopUrl.
-  var partnerTools = /^(?:\/(?:fr|de|en_gb))?\/partner\/[a-z0-9-]+\/tools$/i.test(p);
+  var partnerTools = !!EMBED || /^(?:\/(?:fr|de|en_gb))?\/partner\/[a-z0-9-]+\/tools$/i.test(p);
   // Elke partner bewaart apart (offertes, instellingen, paletten): zelfde domein als onze eigen /tools,
   // dus zonder dit zag een klant van Go International zijn Sempertex-offertes en omgekeerd (20/10/2026).
-  var partnerSlug = partnerTools ? p.replace(/\/+$/, '').split('/').slice(-2)[0].toLowerCase() : '';
+  var partnerSlug = EMBED ? 'embed-' + String(EMBED.key || 'x').toLowerCase().replace(/[^a-z0-9-]/g, '')
+    : (partnerTools ? p.replace(/\/+$/, '').split('/').slice(-2)[0].toLowerCase() : '');
   function storeKey(k) { return partnerSlug && k !== 'stx_quote_import' ? k + '@' + partnerSlug : k; }
   if (!isFile && !onPage) {
     allRoots.forEach(function (r) { if (r.parentNode) { r.parentNode.removeChild(r); } });
@@ -1396,7 +1410,7 @@
     if (s === 'fr' || s.indexOf('fr_') === 0 || s.indexOf('fr-') === 0) return 'fr';
     return 'nl';
   }
-  var lang = langFrom(seg);
+  var lang = langFrom(EMBED && EMBED.lang ? String(EMBED.lang).toLowerCase() : seg);
 
   // ---- TRACKING ----
   // Stuurt events naar wat er op de site aanwezig is: gtag (GA4),
@@ -1616,6 +1630,7 @@
       ct_photo_tip: 'Tap anywhere in the photo to use that colour.',
       ct_pal_h: 'Combinations that work',
       ct_pal_hint: 'Three palettes around your closest Sempertex colour. Every balloon is a real product. Tap one to shop it.',
+      ct_pal_hint_embed: 'Three palettes around your closest Sempertex colour. Every balloon is a real product.',
       ct_pal_count: 'Colours per palette',
       ct_card_cap: 'Your colour',
       ct_card_matches: 'Closest Sempertex colours',
@@ -1905,6 +1920,7 @@
       ct_photo_tip: 'Tippe irgendwo ins Foto, um diese Farbe zu verwenden.',
       ct_pal_h: 'Kombinationen, die funktionieren',
       ct_pal_hint: 'Drei Paletten rund um deine nächste Sempertex-Farbe. Jeder Ballon ist ein echtes Produkt. Tippe darauf, um ihn zu shoppen.',
+      ct_pal_hint_embed: 'Drei Paletten rund um deine nächste Sempertex-Farbe. Jeder Ballon ist ein echtes Produkt.',
       ct_pal_count: 'Farben pro Palette',
       ct_card_cap: 'Deine Farbe',
       ct_card_matches: 'Nächste Sempertex-Farben',
@@ -2194,6 +2210,7 @@
       ct_photo_tip: 'Touchez n’importe où dans la photo pour utiliser cette couleur.',
       ct_pal_h: 'Des combinaisons qui fonctionnent',
       ct_pal_hint: 'Trois palettes autour de votre couleur Sempertex la plus proche. Chaque ballon est un vrai produit. Touchez-en un pour l’acheter.',
+      ct_pal_hint_embed: 'Trois palettes autour de votre couleur Sempertex la plus proche. Chaque ballon est un vrai produit.',
       ct_pal_count: 'Couleurs par palette',
       ct_card_cap: 'Votre couleur',
       ct_card_matches: 'Couleurs Sempertex les plus proches',
@@ -2483,6 +2500,7 @@
       ct_photo_tip: 'Tik ergens in de foto om die kleur te gebruiken.',
       ct_pal_h: 'Combinaties die werken',
       ct_pal_hint: 'Drie palettes rond je dichtstbijzijnde Sempertex-kleur. Elke ballon is een echt product. Tik erop om hem te shoppen.',
+      ct_pal_hint_embed: 'Drie palettes rond je dichtstbijzijnde Sempertex-kleur. Elke ballon is een echt product.',
       ct_pal_count: 'Kleuren per palette',
       ct_card_cap: 'Jouw kleur',
       ct_card_matches: 'Dichtstbijzijnde Sempertex-kleuren',
@@ -2699,6 +2717,10 @@
   if (partnerTools) {
     Object.keys(STR).forEach(function (k) { if (/_partner$/.test(k)) { STR[k.replace(/_partner$/, '')] = STR[k]; } });
   }
+  // In een embed (geen winkel erachter) vervangt elke sleutel_embed zijn gewone sleutel.
+  if (EMBED) {
+    Object.keys(STR).forEach(function (k) { if (/_embed$/.test(k)) { STR[k.replace(/_embed$/, '')] = STR[k]; } });
+  }
   // Voor de partnerskin (partner-calculator-v1.html): die vult root.stxStr aan met de teksten van
   // de partner en roept dan root.stxRelang() aan. Alle data-i18n teksten gaan opnieuw uit STR, en
   // elke tool tekent zijn dynamische teksten opnieuw (relangHooks). Op onze eigen pagina's niet gebruikt.
@@ -2786,7 +2808,7 @@
       en: {
         nav: 'Colour Wheel', beta: 'Beta', eyebrow: 'Tools / Colour wheel', h: 'Colour <span class="hl">wheel</span>',
         lede: 'All 93 Sempertex colours on one wheel. Spin it, tap a colour and see which colours go with it. Every balloon is a real product.',
-        hint: 'Drag to spin, tap a colour', empty_h: 'Pick a colour to start', empty_p: 'Tap any colour on the wheel. You get four palettes built around it, ready to shop.',
+        hint: 'Drag to spin, tap a colour', empty_h: 'Pick a colour to start', empty_p: 'Tap any colour on the wheel. You get four palettes built around it, ready to shop.', empty_p_embed: 'Tap any colour on the wheel. You get four palettes built around it.',
         t_contrast: 'Contrast', t_neighbours: 'Neighbours', t_triad: 'Triad', t_tone: 'Tone on tone',
         d_contrast: 'Opposite sides of the wheel. Strong and lively.', d_neighbours: 'Next to each other on the wheel. Calm and easy on the eye.',
         d_triad: 'Three points spread around the wheel. Playful and balanced.', d_tone: 'Light to dark in one colour family. Soft and elegant.',
@@ -2796,7 +2818,7 @@
       nl: {
         nav: 'Kleurenwiel', beta: 'Beta', eyebrow: 'Tools / Kleurenwiel', h: '<span class="hl">Kleurenwiel</span>',
         lede: 'Alle 93 Sempertex-kleuren op één wiel. Draai eraan, tik een kleur aan en zie welke kleuren erbij passen. Elke ballon is een echt product.',
-        hint: 'Sleep om te draaien, tik op een kleur', empty_h: 'Kies een kleur om te starten', empty_p: 'Tik op een kleur in het wiel. Je krijgt vier paletten rond die kleur, klaar om te bestellen.',
+        hint: 'Sleep om te draaien, tik op een kleur', empty_h: 'Kies een kleur om te starten', empty_p: 'Tik op een kleur in het wiel. Je krijgt vier paletten rond die kleur, klaar om te bestellen.', empty_p_embed: 'Tik op een kleur in het wiel. Je krijgt vier paletten rond die kleur.',
         t_contrast: 'Contrast', t_neighbours: 'Buren', t_triad: 'Driehoek', t_tone: 'Toon op toon',
         d_contrast: 'Tegenover elkaar op het wiel. Sterk en levendig.', d_neighbours: 'Naast elkaar op het wiel. Rustig en zacht voor het oog.',
         d_triad: 'Drie punten verspreid over het wiel. Speels en in balans.', d_tone: 'Van licht naar donker in één kleurfamilie. Zacht en elegant.',
@@ -2806,7 +2828,7 @@
       fr: {
         nav: 'Roue chromatique', beta: 'Bêta', eyebrow: 'Outils / Roue chromatique', h: 'Roue <span class="hl">chromatique</span>',
         lede: 'Les 93 couleurs Sempertex sur une seule roue. Faites-la tourner, touchez une couleur et voyez celles qui vont avec. Chaque ballon est un vrai produit.',
-        hint: 'Glissez pour tourner, touchez une couleur', empty_h: 'Choisissez une couleur pour commencer', empty_p: 'Touchez une couleur sur la roue. Vous obtenez quatre palettes autour de cette couleur, prêtes à commander.',
+        hint: 'Glissez pour tourner, touchez une couleur', empty_h: 'Choisissez une couleur pour commencer', empty_p: 'Touchez une couleur sur la roue. Vous obtenez quatre palettes autour de cette couleur, prêtes à commander.', empty_p_embed: 'Touchez une couleur sur la roue. Vous obtenez quatre palettes autour de cette couleur.',
         t_contrast: 'Contraste', t_neighbours: 'Voisines', t_triad: 'Triade', t_tone: 'Ton sur ton',
         d_contrast: 'Face à face sur la roue. Fort et vivant.', d_neighbours: 'Côte à côte sur la roue. Calme et doux pour l’œil.',
         d_triad: 'Trois points répartis sur la roue. Ludique et équilibré.', d_tone: 'Du clair au foncé dans une même famille. Doux et élégant.',
@@ -2816,7 +2838,7 @@
       de: {
         nav: 'Farbkreis', beta: 'Beta', eyebrow: 'Tools / Farbkreis', h: '<span class="hl">Farbkreis</span>',
         lede: 'Alle 93 Sempertex-Farben auf einem Kreis. Dreh ihn, tippe eine Farbe an und sieh, welche Farben dazu passen. Jeder Ballon ist ein echtes Produkt.',
-        hint: 'Ziehen zum Drehen, Farbe antippen', empty_h: 'Wähle eine Farbe zum Start', empty_p: 'Tippe eine Farbe im Kreis an. Du bekommst vier Paletten rund um diese Farbe, bereit zum Bestellen.',
+        hint: 'Ziehen zum Drehen, Farbe antippen', empty_h: 'Wähle eine Farbe zum Start', empty_p: 'Tippe eine Farbe im Kreis an. Du bekommst vier Paletten rund um diese Farbe, bereit zum Bestellen.', empty_p_embed: 'Tippe eine Farbe im Kreis an. Du bekommst vier Paletten rund um diese Farbe.',
         t_contrast: 'Kontrast', t_neighbours: 'Nachbarn', t_triad: 'Dreiklang', t_tone: 'Ton in Ton',
         d_contrast: 'Gegenüber auf dem Kreis. Stark und lebendig.', d_neighbours: 'Nebeneinander auf dem Kreis. Ruhig und angenehm fürs Auge.',
         d_triad: 'Drei Punkte über den Kreis verteilt. Verspielt und ausgewogen.', d_tone: 'Von hell nach dunkel in einer Farbfamilie. Sanft und elegant.',
@@ -2825,6 +2847,7 @@
       }
     };
     var W = TXT[lang] || TXT.en;
+    if (EMBED && W.empty_p_embed) { W.empty_p = W.empty_p_embed; } // embed: nothing to shop
     var PDF_URL = 'https://cdn.jsdelivr.net/gh/RobinRuttenBE/stx-website-custom-code@cd90899fdc844212b690f4d0f1a28075950b6c41/assets/charts/sempertex-colour-wheel.pdf';
     var SECTORS = 10, TOP = 2, R_OUT = 492, R_IN = 104, C0 = 500;
     var reduce = false;
@@ -3230,7 +3253,8 @@
     var lbl = root.querySelector('.side .side-label');
     if (lbl && isTools) { lbl.innerHTML = STR.side_label_tools || 'Tools'; }
     root.querySelectorAll('.side a[data-view]').forEach(function (a) {
-      if (OTHER_VIEWS.indexOf(a.getAttribute('data-view')) > -1 && a.parentNode) { a.parentNode.removeChild(a); }
+      var dv = a.getAttribute('data-view');
+      if ((OTHER_VIEWS.indexOf(dv) > -1 || (EMBED && PAGE_VIEWS.indexOf(dv) === -1)) && a.parentNode) { a.parentNode.removeChild(a); }
     });
     // Design Sheet (27/10/2026): own page /tools/design-sheet, "coming soon" except for accounts with the
     // 'AI Beta' label. Only on our own /tools, never on a partner page.
@@ -4095,7 +4119,7 @@
     var igp = e.target.closest ? e.target.closest('#insta-track a') : null;
     if (igp) { track('instagram_click', {}); }
     var shop = e.target.closest ? e.target.closest('a.js-shop') : null;
-    if (shop) { track('palette_shop_click', { colour: shop.getAttribute('data-code') || '' }); return; }
+    if (shop) { track('palette_shop_click', { colour: shop.getAttribute('data-code') || '', tool: shop.closest('.stx-wh') ? 'wheel' : (shop.closest('#view-colour') ? 'colour' : 'palettes') }); return; }
     var pc = e.target.closest ? e.target.closest('button.js-pal-cart') : null;
     if (pc) {
       e.preventDefault();
