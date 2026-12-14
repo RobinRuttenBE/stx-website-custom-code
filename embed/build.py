@@ -25,7 +25,7 @@ DIST = HERE / "dist"
 
 # Logo is served from the repo through jsDelivr, pinned on a commit (same as the mails).
 LOGO = ("https://cdn.jsdelivr.net/gh/RobinRuttenBE/stx-website-custom-code@"
-        "c1b42097f824719d59f96dbfcffab4a32fce998e/assets/logos/sempertex-europe-logo-white-640.png")
+        "c1b42097f824719d59f96dbfcffab4a32fce998e/assets/logos/sempertex-europe-original-logo-png.png")
 
 # Wix shows an embed in three ways, and all three must be allowed to frame the page:
 # straight on the site (her own domain), inside the Wix editor and preview (wix.com,
@@ -41,7 +41,6 @@ EMBEDS = {
         "lang": "en",
         "site": "https://www.sempertexeurope.com/en_GB/",
         "views": ["calculator", "colour", "wheel"],
-        "strapline": "Colour tools for balloon professionals",
         "footer": "Free tools by Sempertex Europe, the balloon brand made by balloon artists, for balloon artists.",
         "frame_ancestors": ["https://www.blowitwithbex.co.uk", "https://blowitwithbex.co.uk"] + WIX,
     },
@@ -57,14 +56,10 @@ PAGE = """<!DOCTYPE html>
 <style>
   html, body { margin: 0; padding: 0; background: #fff; }
   body { font-family: 'Rethink Sans', 'Lato', Arial, sans-serif; color: #1b073d; -webkit-text-size-adjust: 100%; }
-  .stx-emb-head { background: #1b073d; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px clamp(14px, 3vw, 40px); }
-  .stx-emb-head a { display: block; line-height: 0; }
-  .stx-emb-head img { height: clamp(26px, 4.6vw, 34px); width: auto; display: block; }
-  .stx-emb-head span { color: #ffdb5a; font-weight: 700; font-size: clamp(11px, 1.6vw, 13px); letter-spacing: 0.1em; text-transform: uppercase; text-align: right; }
   .stx-emb-foot { padding: 18px clamp(14px, 3vw, 40px) 22px; border-top: 1px solid #ece4f7; font-size: 13px; line-height: 1.5; color: #5b4a7a; text-align: center; }
   .stx-emb-foot a { color: #6b3fb9; font-weight: 700; text-decoration: none; }
   .stx-emb-foot a:hover { text-decoration: underline; }
-  @media (max-width: 520px) { .stx-emb-head span { display: none; } }
+  .stx-emb-foot img { height: 34px; width: auto; display: block; margin: 0 auto 8px; }
 
   /* The tools section, inside a frame: the tool menu is always a row of tabs on top
      (the side column of our own page wastes width in a frame), and less air below. */
@@ -79,12 +74,8 @@ PAGE = """<!DOCTYPE html>
 <script>window.STX_EMBED = __CONFIG__;</script>
 </head>
 <body>
-<header class="stx-emb-head">
-  <a href="__SITE__" target="_blank" rel="noopener"><img src="__LOGO__" alt="Sempertex Europe" width="640" height="209"></a>
-  <span>__STRAPLINE__</span>
-</header>
 __SECTION__
-<footer class="stx-emb-foot">__FOOTER__ <a href="__SITE__" target="_blank" rel="noopener">sempertexeurope.com</a></footer>
+<footer class="stx-emb-foot"><a href="__SITE__" target="_blank" rel="noopener"><img src="__LOGO__" alt="Sempertex Europe" width="3059" height="1001" loading="lazy"></a>__FOOTER__ <a href="__SITE__" target="_blank" rel="noopener">sempertexeurope.com</a></footer>
 <script>
 (function () {
   'use strict';
@@ -137,7 +128,7 @@ def build():
         config = {"key": key, "views": e["views"], "lang": e["lang"]}
         page = PAGE
         for a, b in (("__LANG__", e["lang"]), ("__TITLE__", e["title"]), ("__CONFIG__", json.dumps(config)),
-                     ("__SITE__", e["site"]), ("__LOGO__", LOGO), ("__STRAPLINE__", e["strapline"]),
+                     ("__SITE__", e["site"]), ("__LOGO__", LOGO),
                      ("__FOOTER__", e["footer"]), ("__SECTION__", section)):
             assert a in page, a
             page = page.replace(a, b)

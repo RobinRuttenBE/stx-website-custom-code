@@ -95,7 +95,9 @@ const DENY = /add to cart|in winkelmand|winkelmand|basket|cart|order now|bestel|
     const tabs = await fr.locator('.side a').evaluateAll(els => els.filter(e => e.offsetParent !== null).map(e => e.textContent.trim()));
     assert(tabs.length === 3 && /Double Stuffing/i.test(tabs[0]) && /Colour Match/i.test(tabs[1]) && /Colour Wheel/i.test(tabs[2]), label + ': three tabs: ' + tabs.join(' | '));
     assert(await fr.locator('.side a.side-soon').count() === 0, label + ': no Design Sheet link');
-    assert(await fr.locator('.stx-emb-head img').evaluate(i => i.complete && i.naturalWidth > 0), label + ': Sempertex logo loaded');
+    assert(await fr.locator('.stx-emb-head').count() === 0, label + ': no header bar of our own (the host page has one)');
+    await fr.locator('.stx-emb-foot img').scrollIntoViewIfNeeded(); await page.waitForTimeout(800);
+    assert(await fr.locator('.stx-emb-foot img').evaluate(i => i.complete && i.naturalWidth > 0), label + ': Sempertex logo in the footer loaded');
     assert(await fr.locator('html').getAttribute('lang') === 'en', label + ': page is English');
 
     const views = [['calculator', 0], ['colour', 1], ['wheel', 2]];
