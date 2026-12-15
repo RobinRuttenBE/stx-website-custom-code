@@ -154,7 +154,7 @@
       ['modellierballons-2913', 'Modellierballons'], ['link-o-loons-2914', 'Link-o-loons'], ['folienballons-2915', 'Folienballons'],
       ['ballonzubehor-2917', 'Ballonzubehör'], ['angebote-2920', 'Angebote']]
   };
-  var LINKS = ['/events', '/why-sempertex', '/become-a-distributor', '/stx-family-tree', '/sempertex-certificaten', '/inspiration#downloads', '/team', '/faq', '/helpdesk'];
+  var LINKS = ['/events', '/why-sempertex', '/become-a-distributor', '/stx-family-tree', '/sempertex-certificaten', 'https://issuu.com/docs/c55efc47b43ceec1481903236a8e4ebd?fr=sODU3ZjkwNTk5MDI', '/team', '/faq', '/helpdesk'];
   var T = {
     nl: { intro: 'Groothandel in professionele latexballonnen en toebehoren. Verkoop uitsluitend aan bedrijven met btw-nummer.',
       country: 'België', shop: 'Shop', useful: 'Handige links',
@@ -195,11 +195,12 @@
   };
   var S = T[lang];
 
-  function li(href, label) { return '<li><a href="' + href + '">' + label + '</a></li>'; }
+  /* Externe links (digitale catalogus op Issuu) openen in een nieuw tabblad. */
+  function li(href, label) { return '<li><a href="' + href + '"' + (/^https:/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + label + '</a></li>'; }
   var shopList = CATS[lang].map(function (c) {
     return li(prefix + (c[0].charAt(0) === '/' ? c[0] : '/shop/category/' + c[0]), c[1]);
   }).join('');
-  var linkList = LINKS.map(function (h, i) { return li(prefix + h, S.links[i]); }).join('');
+  var linkList = LINKS.map(function (h, i) { return li(/^https:/.test(h) ? h : prefix + h, S.links[i]); }).join('');
   var LANGS = [['nl', 'NL', '/nl'], ['en', 'EN', '/en_GB'], ['fr', 'FR', '/fr'], ['de', 'DE', '/de']];
   var langBtns = LANGS.map(function (l) {
     return '<a' + (l[0] === lang ? ' class="is-active" aria-current="true"' : '') + ' href="' + l[2] + (tail === '/' ? '' : tail) + '" hreflang="' + l[0] + '">' + l[1] + '</a>';
@@ -258,16 +259,6 @@
   var foot = root.querySelector('.stx-footer');
   foot.setAttribute('lang', lang);
   foot.innerHTML = markup;
-  /* Digital catalogue opent het downloads-blad. Sta je al op Inspiration, dan wisselt alleen
-     het blad (hashchange): spring dan naar boven, anders blijf je onderaan in de footer. */
-  var dlLink = root.querySelector('a[href$="/inspiration#downloads"]');
-  if (dlLink) {
-    dlLink.addEventListener('click', function () {
-      if (dlLink.pathname.toLowerCase() === window.location.pathname.replace(/\/$/, '').toLowerCase()) {
-        setTimeout(function () { window.scrollTo(0, 0); }, 0);
-      }
-    });
-  }
   /* Laadt het logo niet, dan het oude woordmerk in tekst. */
   var logo = root.querySelector('.stx-logo');
   logo.addEventListener('error', function () {
