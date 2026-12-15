@@ -503,9 +503,9 @@
   "pill_dark": "#0E1E2F",
   "pill_dark_text": "#85BBF4"
  },
- "jbmteam": {
-  "name": "JBM Team",
-  "folder": "JBM Team",
+ "jmbteam": {
+  "name": "JMB Team",
+  "folder": "JMB Team",
   "country": "Poland",
   "lang": "pl",
   "site": "https://www.hurtowniabalonow.pl",
@@ -515,9 +515,9 @@
   "head_w": 900,
   "body_w": 400,
   "body_b": 700,
-  "logo": "assets/logos/jbmteam.png",
+  "logo": "assets/logos/jmbteam.png",
   "logo_white": null,
-  "logo_card": "assets/logos/jbmteam.png",
+  "logo_card": "assets/logos/jmbteam.png",
   "logo_ratio": 3.5714285714285716,
   "c1": "#4A2719",
   "c2": "#0090F6",

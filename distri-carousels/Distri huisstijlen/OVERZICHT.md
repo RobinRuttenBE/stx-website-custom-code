@@ -11,7 +11,7 @@ Opgehaald op 28/10/2026 van de websites in de family tree (https://www.sempertex
 | Lion Balloons & Party | Greece | Lion Balloons & Party | logo-website.png | Comfortaa | #0d51a3, #ed128e |  |
 | Godan | Poland | Godan | logo-website.jpg | - | #f47221, #fadcc8, #f6a878 | geen eigen font (systeemfont) |
 | Adikbal | Poland | Adikbal | logo-website.jpg | - | #000000, #262626, #727272 | geen eigen font (systeemfont) |
-| JBM Team | Poland | JBM Team | logo-website.png | Lato | #1d1d1b, #4a2719 |  |
+| JMB Team | Poland | JMB Team | logo-website.png | Lato | #1d1d1b, #4a2719 |  |
 | Ha Ha Entertainment | Netherlands | Ha Ha Entertainment | logo-website.png | - | #1d1d1b, #bab1ae, #ba0e15 | geen eigen font (systeemfont) |
 | Mooideco | Netherlands | Mooideco | logo-website.webp | Lato | #dfabbd, #8790bd |  |
 | RS Segelken | Germany | Segelken | logo-website.jpg | Quicksand | #2563ad, #0a9fe1, #cee1ed |  |
