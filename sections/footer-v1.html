@@ -154,7 +154,7 @@
       ['modellierballons-2913', 'Modellierballons'], ['link-o-loons-2914', 'Link-o-loons'], ['folienballons-2915', 'Folienballons'],
       ['ballonzubehor-2917', 'Ballonzubehör'], ['angebote-2920', 'Angebote']]
   };
-  var LINKS = ['/events', '/why-sempertex', '/become-a-distributor', '/stx-family-tree', '/sempertex-certificaten', '/inspiration', '/team', '/faq', '/helpdesk'];
+  var LINKS = ['/events', '/why-sempertex', '/become-a-distributor', '/stx-family-tree', '/sempertex-certificaten', '/inspiration#downloads', '/team', '/faq', '/helpdesk'];
   var T = {
     nl: { intro: 'Groothandel in professionele latexballonnen en toebehoren. Verkoop uitsluitend aan bedrijven met btw-nummer.',
       country: 'België', shop: 'Shop', useful: 'Handige links',
@@ -258,6 +258,16 @@
   var foot = root.querySelector('.stx-footer');
   foot.setAttribute('lang', lang);
   foot.innerHTML = markup;
+  /* Digital catalogue opent het downloads-blad. Sta je al op Inspiration, dan wisselt alleen
+     het blad (hashchange): spring dan naar boven, anders blijf je onderaan in de footer. */
+  var dlLink = root.querySelector('a[href$="/inspiration#downloads"]');
+  if (dlLink) {
+    dlLink.addEventListener('click', function () {
+      if (dlLink.pathname.toLowerCase() === window.location.pathname.replace(/\/$/, '').toLowerCase()) {
+        setTimeout(function () { window.scrollTo(0, 0); }, 0);
+      }
+    });
+  }
   /* Laadt het logo niet, dan het oude woordmerk in tekst. */
   var logo = root.querySelector('.stx-logo');
   logo.addEventListener('error', function () {
